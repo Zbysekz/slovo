@@ -143,4 +143,6 @@ jobs:
         if: env.SUPABASE_PROJECT_REF != ''
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          supabase db push
+          # CLI 3 pushes to the local stack unless told --remote, and a hosted project
+          # needs --yes to apply without a prompt.
+          supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
