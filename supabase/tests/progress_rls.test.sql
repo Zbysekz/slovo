@@ -1,7 +1,7 @@
 -- Row level security of public.progress. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(16);
 
 insert into auth.users (id, aud, role, email) values
   ('11111111-1111-1111-1111-111111111111', 'authenticated', 'authenticated', 'a@test.local'),
@@ -62,6 +62,7 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 
 select throws_ok($$ select * from public.progress $$, '42501', null, 'anon cannot read progress');
 select throws_ok($$ select public.delete_my_account() $$, '42501', null, 'anon cannot call delete_my_account');
+select is(public.ping(), 1, 'anon can call ping (the nightly keep-alive)');
 
 -- Player A deletes its account.
 reset role;
