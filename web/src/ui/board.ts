@@ -3,7 +3,7 @@
 
 import type { GameData, Vocab } from "../data";
 import type { GameKind } from "../games";
-import { judge } from "../game";
+import { judge, rerank } from "../game";
 import { addGuess, type GameProgress, giveUp, guessesToWin, isFinished } from "../progress";
 import { shareText } from "../share";
 import type { LocalCache } from "../storage";
@@ -117,10 +117,19 @@ export class Board {
     this.render(this.progress());
   }
 
+  /** The saved progress, with ranks from the current game file (see rerank). */
   private progress(): GameProgress | null {
     if (this.game === null) return null;
     try {
-      return this.deps.cache.load(this.game.id);
+      const saved = this.deps.cache.load(this.game.id);
+      const vocab = this.deps.words()?.vocab;
+      if (vocab === undefined) return saved;
+      const p = rerank(saved, this.game, vocab);
+      if (p !== saved) {
+        this.deps.cache.save(p);
+        this.deps.onSave(p);
+      }
+      return p;
     } catch (err: unknown) {
       reportError(err);
       return null;

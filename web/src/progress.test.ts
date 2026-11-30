@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type GameData, parseForms, parseGame, parsePublished, parseWords, rankOf } from "./data";
-import { judge } from "./game";
+import { judge, rerank } from "./game";
 import { writeRanks } from "./mask";
 import {
   addGuess,
@@ -209,6 +209,21 @@ describe("judge", () => {
     expect(judge("Kočka", g, vocab, forms, played)).toEqual({ kind: "duplicate", input: "kočka", word: "kočka", rank: 2 });
     expect(judge("xyz", g, vocab, forms, played)).toEqual({ kind: "unknown", input: "xyz", word: "xyz" });
     expect(judge("PSA", g, vocab, forms, played)).toEqual({ kind: "ok", input: "psa", word: "pes", rank: 1 });
+  });
+});
+
+describe("rerank", () => {
+  const vocab = parseWords({ v: 2, words: ["pes", "kočka", "auto"] });
+  const g = parseGame("p1", writeRanks([1, 2, 3]), NO_MASK, vocab);
+
+  it("takes the ranks from the game file again", () => {
+    const old = game("p1", [["auto", 50, "t1"], ["kočka", 2, "t2"], ["xyz", 9, "t3"]]);
+    expect(rerank(old, g, vocab).guesses.map((x) => x.r)).toEqual([3, 2, 9]);
+  });
+
+  it("returns the same object when no rank changes", () => {
+    const same = game("p1", [["kočka", 2, "t1"]]);
+    expect(rerank(same, g, vocab)).toBe(same);
   });
 });
 

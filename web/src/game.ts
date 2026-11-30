@@ -29,3 +29,17 @@ export function judge(
   if (rank === null) return { kind: "unknown", input, word };
   return { kind: "ok", input, word, rank };
 }
+
+/**
+ * Takes the rank of each saved guess from the game file again. The ranks change when the
+ * word bundle changes; a game started before that would show old and new ranks side by
+ * side. A word the vocabulary no longer has keeps its old rank. Returns the same object
+ * when nothing changes.
+ */
+export function rerank(p: GameProgress, game: GameData, vocab: Vocab): GameProgress {
+  const guesses = p.guesses.map((g) => {
+    const r = rankOf(g.w, game, vocab);
+    return r === null || r === g.r ? g : { ...g, r };
+  });
+  return guesses.every((g, i) => g === p.guesses[i]) ? p : { ...p, guesses };
+}
