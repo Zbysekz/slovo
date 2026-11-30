@@ -69,7 +69,7 @@ Change the list only before launch, or accept that the order changes.
 5. Copy the project URL and the publishable key into the GitHub variables, and the project
    ref into `SUPABASE_PROJECT_REF`. Create an access token (Account → Access Tokens) for
    `SUPABASE_ACCESS_TOKEN`.
-6. The next push to `main` applies the migrations (`supabase db push`).
+6. The next push to `main`, or `gh workflow run deploy.yml`, applies the migrations (`supabase db push`).
 
 ## Tests
 
@@ -91,4 +91,4 @@ npx supabase stop
 
 - `check` (every push and pull request): lint, unit tests, browser tests.
 - `deploy` (push to `main`, every night at 23:05 UTC, by hand): day files, build, GitHub Pages.
-- `migrate` (push to `main`): `supabase db push`, skipped until `SUPABASE_PROJECT_REF` is set.
+- `migrate` (push to `main` or a run by hand, before `deploy`): `supabase db push`, skipped until `SUPABASE_PROJECT_REF` is set.
