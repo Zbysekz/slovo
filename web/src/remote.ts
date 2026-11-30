@@ -127,6 +127,9 @@ export class Remote {
   async deleteAccount(): Promise<void> {
     const { error } = await this.client.rpc("delete_my_account");
     if (error) fail("Smazání dat selhalo", error);
-    await this.signOut();
+    // The account is gone on the server, so only drop the session in this browser.
+    // A server sign-out would get a 403 for the deleted user.
+    const { error: outError } = await this.client.auth.signOut({ scope: "local" });
+    if (outError) fail("Odhlášení selhalo", outError);
   }
 }
