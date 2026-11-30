@@ -89,7 +89,7 @@ async function openWord(n: number): Promise<void> {
   if (vocab === null) return;
   wordBoard.showEmpty(`Slovo č. ${String(n)}`, "Načítám…");
   const game = await source.game(wordId(n), vocab);
-  wordBoard.open(game, `Slovo č. ${String(n)}`, "");
+  wordBoard.open(game, `Slovo č. ${String(n)}`, "Uhodni slovo podle významu. Slov můžeš hrát, kolik chceš.");
 }
 
 async function openNextWord(): Promise<void> {

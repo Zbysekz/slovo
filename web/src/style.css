@@ -278,26 +278,6 @@ main {
   margin: 8px 0 10px;
 }
 
-.legend {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin: 0 0 14px;
-  padding: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.legend li {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  white-space: nowrap;
-}
-
 /* The guess form: one card with the field and the button inside. */
 
 .guess-form {
@@ -489,7 +469,7 @@ main {
 
 .board-head {
   text-align: center;
-  margin: 10px 0 6px;
+  margin: 10px 0 14px;
 }
 
 .board-title {
