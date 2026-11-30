@@ -47,7 +47,9 @@ same commit. The cache key is the tag, so CI downloads the new bundle once.
 - `hard_auto.txt`: hard nouns for the weekly mega words, hardest first.
 
 Review them by hand, remove bad words, and save them as `generator/data/words.txt` and
-`generator/data/hard.txt`. A word in both lists is used only as a mega word. When you add
+`generator/data/hard.txt`. `generator/data/first.txt` holds the first word games, in order:
+easy common words with close neighbours, so that a new player learns the game on them.
+The shuffled list follows. A word in both lists is used only as a mega word. When you add
 or remove a word, the word of every numbered game (and every week) changes, because the
 shuffle is over the whole list. Fix the lists before launch, or accept that the order
 changes for players who are part way through.

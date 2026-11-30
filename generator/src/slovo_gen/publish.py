@@ -36,7 +36,16 @@ MIN_SEED_BYTES = 16
 
 
 def read_list(path: Path, bundle: Bundle) -> list[str]:
-    """Words of a list file that are in the bundle. Lines starting with # are comments."""
+    """Words of a list file that are in the bundle, sorted. Lines starting with # are comments."""
+    kept = sorted(set(read_ordered(path, bundle)))
+    if not kept:
+        msg = f"{path}: no word is in the bundle"
+        raise ValueError(msg)
+    return kept
+
+
+def read_ordered(path: Path, bundle: Bundle) -> list[str]:
+    """Words of a list file that are in the bundle, in file order, each once."""
     known = set(bundle.words)
     words = [w.strip() for w in path.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#")]
     missing = [w for w in words if w not in known]
@@ -44,11 +53,7 @@ def read_list(path: Path, bundle: Bundle) -> list[str]:
         log.warning(
             "%s: %d words are not in the bundle and are skipped: %s", path, len(missing), ", ".join(missing[:20])
         )
-    kept = sorted(set(words) & known)
-    if not kept:
-        msg = f"{path}: no word is in the bundle"
-        raise ValueError(msg)
-    return kept
+    return list(dict.fromkeys(w for w in words if w in known))
 
 
 def read_seed() -> bytes:
@@ -69,6 +74,7 @@ def main() -> None:
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--words", type=Path, required=True, help="list of secret words for the word games")
     parser.add_argument("--hard", type=Path, required=True, help="list of secret words for the mega words")
+    parser.add_argument("--first", type=Path, help="easy words for the first word games, in order")
     parser.add_argument("--count", type=int, default=1000, help="number of word games to publish")
     parser.add_argument("--today", type=dt.date.fromisoformat, help="date in Prague (default: now)")
     parser.add_argument("--out", type=Path, required=True, help="data directory of the site")
@@ -79,7 +85,11 @@ def main() -> None:
     seed = read_seed()
     hard = read_list(args.hard, bundle)
     hard_set = set(hard)
-    words = shuffled([w for w in read_list(args.words, bundle) if w not in hard_set], seed, "words")
+    # The easy words come first, in their order; then the shuffled common words.
+    first = [w for w in read_ordered(args.first, bundle) if w not in hard_set] if args.first else []
+    first_set = set(first)
+    common = [w for w in read_list(args.words, bundle) if w not in hard_set and w not in first_set]
+    words = first + shuffled(common, seed, "words")
     mega_order = shuffled(hard, seed, "mega")
     count = min(args.count, len(words))
     out: Path = args.out

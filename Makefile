@@ -37,7 +37,8 @@ e2e: ## browser tests against the production build (fixture data)
 
 generate: ## data files (word games, mega word) from $(BUNDLE), into web/public/data
 	cd generator && WORD_SEED=$(DEV_SEED) uv run slovo-games --bundle ../$(BUNDLE) \
-		--words data/words.txt --hard data/hard.txt --count $(COUNT) --out ../web/public/data
+		--words data/words.txt --hard data/hard.txt --first data/first.txt --count $(COUNT) \
+		--out ../web/public/data
 
 run: generate ## run the app locally with real data on http://localhost:5173
 	cd web && npm run dev

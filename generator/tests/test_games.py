@@ -135,3 +135,28 @@ def test_publish_writes_every_file(tmp_path: Path) -> None:
     answer = json.loads((out / "games" / "w2026-11-23.answer.json").read_text(encoding="utf-8"))
     assert answer["word"] in {"slad", "kočka"}
     assert not (out / "games" / "p3.bin").exists()
+
+
+def test_first_words_come_first_in_order(tmp_path: Path) -> None:
+    bundle_dir = tmp_path / "bundle"
+    save_bundle(small_bundle(), bundle_dir)
+    (tmp_path / "words.txt").write_text("pes\npivo\nauto\n", encoding="utf-8")
+    (tmp_path / "hard.txt").write_text("slad\n", encoding="utf-8")
+    (tmp_path / "first.txt").write_text("# easy\nauto\nkočka\nauto\nslad\n", encoding="utf-8")
+    out = tmp_path / "data"
+    args = ["--bundle", bundle_dir, "--words", tmp_path / "words.txt", "--hard", tmp_path / "hard.txt"]
+    args += ["--first", tmp_path / "first.txt", "--count", "4", "--today", "2026-12-06", "--out", out]
+    subprocess.run(  # noqa: S603 - runs this package with fixed arguments
+        [sys.executable, "-m", "slovo_gen.publish", *map(str, args)],
+        check=True,
+        env={"WORD_SEED": "test-seed-0123456789", "PATH": ""},
+    )
+    words = json.loads((out / "words.json").read_text(encoding="utf-8"))["words"]
+
+    def secret(n: int) -> str:
+        ranks = decode_ranks((out / "games" / f"p{n}.bin").read_bytes(), f"p{n}")
+        return str(words[int(np.argmin(ranks))])
+
+    # A repeat and a hard word in first.txt are left out; the rest of the list follows.
+    assert [secret(1), secret(2)] == ["auto", "kočka"]
+    assert {secret(3), secret(4)} == {"pes", "pivo"}

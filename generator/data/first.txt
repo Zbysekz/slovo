@@ -1,0 +1,13 @@
+# The first word games, in this order, before the shuffled list starts.
+# Easy, common words with close neighbours, so that new players learn the game.
+# Changing this file changes the word of these games for everyone.
+pes
+auto
+kniha
+strom
+čokoláda
+vlak
+fotbal
+ryba
+pivo
+déšť

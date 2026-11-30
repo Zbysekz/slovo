@@ -90,7 +90,7 @@ jobs:
         run: |
           cd generator && uv sync --locked --no-dev
           uv run slovo-games --bundle ../bundle --words data/words.txt --hard data/hard.txt \
-            --count 1000 --out ../web/public/data
+            --first data/first.txt --count 1000 --out ../web/public/data
 
       - name: Build the web app
         env:

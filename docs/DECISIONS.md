@@ -35,7 +35,9 @@ to carry the company identity do not apply.
   no function words, proper names, vulgar, rare or dated words. Common words are the most
   frequent nouns. Hard words have scattered nearest neighbours, so the ranks help less; the
   most scattered tenth is skipped as noise (abbreviations, foreign words). The lists are
-  public; the order comes from the `WORD_SEED` secret. Adding or removing a word changes
+  public; the order comes from the `WORD_SEED` secret. The first 10 words are hand-picked
+  easy words (`generator/data/first.txt`), so that a new player does not start on a hard
+  word. Adding or removing a word changes
   the order of all games, so the lists are fixed before launch.
 - **Schedule keep-alive:** GitHub turns off schedules in a public repo after 60 days
   without a commit. The deploy job turns the workflow on again every day.
