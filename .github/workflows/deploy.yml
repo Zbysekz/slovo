@@ -6,7 +6,8 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Just after midnight in Prague: 00:05 in winter, 01:05 in summer.
+    # Just after midnight in Prague: 00:05 in winter, 01:05 in summer. The run on the
+    # night from Sunday to Monday publishes the new mega word.
     - cron: "5 23 * * *"
 
 permissions:
@@ -83,13 +84,13 @@ jobs:
           gh release download "$BUNDLE_TAG" --pattern bundle.tar.gz --dir .
           tar -xzf bundle.tar.gz -C bundle
 
-      - name: Day files for today and tomorrow
+      - name: Data files (word games and the mega word of the week)
         env:
           WORD_SEED: ${{ secrets.WORD_SEED }}
         run: |
           cd generator && uv sync --locked --no-dev
-          uv run slovo-daily --bundle ../bundle --candidates data/candidates.txt \
-            --out ../web/public/data --deploy
+          uv run slovo-games --bundle ../bundle --words data/words.txt --hard data/hard.txt \
+            --count 1000 --out ../web/public/data
 
       - name: Build the web app
         env:
@@ -118,7 +119,7 @@ jobs:
             -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}'
 
       # GitHub turns off the schedule of a public repo after 60 days without a commit.
-      # This call turns it on again each day, so the daily word never stops.
+      # This call turns it on again each day, so the weekly mega word never stops.
       - name: Keep the schedule on
         env:
           GH_TOKEN: ${{ github.token }}

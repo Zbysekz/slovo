@@ -1,7 +1,8 @@
 // Ties the local cache to the player's account on the server.
 
 import type { LocalCache } from "./storage";
-import { type DayProgress, reconcile } from "./progress";
+import { type GameProgress, reconcile } from "./progress";
+import type { GameStats, Ranking } from "./players";
 import type { Account, Remote } from "./remote";
 import { SyncQueue } from "./sync";
 import type { AccountActions } from "./ui/accountView";
@@ -19,7 +20,7 @@ export class Online implements AccountActions {
     private readonly onError: (err: unknown) => void,
   ) {
     this.queue = new SyncQueue(
-      (day) => this.saveNow(day),
+      (p) => this.saveNow(p),
       (err) => {
         onError(err);
       },
@@ -37,28 +38,28 @@ export class Online implements AccountActions {
     await this.fullSync();
   }
 
-  /** Queues a changed day for the server. */
-  save(day: DayProgress): void {
-    if (this.account !== null) this.queue.push(day);
+  /** Queues a changed game for the server. */
+  save(p: GameProgress): void {
+    if (this.account !== null) this.queue.push(p);
   }
 
-  /** Merges every day in the cache with the server. Runs one at a time. */
+  /** Merges every game in the cache with the server. Runs one at a time. */
   fullSync(): Promise<void> {
     const run = async (): Promise<void> => {
       const account = this.account;
       if (account === null) return;
-      const { merged, toPush } = reconcile(this.cache.all(), await this.remote.loadDays());
-      for (const d of merged) this.cache.save(d);
+      const { merged, toPush } = reconcile(this.cache.all(), await this.remote.loadGames());
+      for (const p of merged) this.cache.save(p);
       this.onChange();
-      for (const d of toPush) await this.remote.saveDay(account.id, d);
+      for (const p of toPush) await this.remote.saveGame(account.id, p);
     };
     this.chain = this.chain.then(run, run);
     return this.chain;
   }
 
-  private async saveNow(day: DayProgress): Promise<void> {
+  private async saveNow(p: GameProgress): Promise<void> {
     if (this.account === null) return;
-    await this.remote.saveDay(this.account.id, day);
+    await this.remote.saveGame(this.account.id, p);
   }
 
   private accountChanged(acc: Account | null): void {
@@ -73,6 +74,27 @@ export class Online implements AccountActions {
     this.onChange();
     // A new account (for example after an e-mail link) gets this device's guesses too.
     if (switched) this.fullSync().catch(this.onError);
+  }
+
+  getNickname(): Promise<string | null> {
+    return this.remote.getNickname();
+  }
+
+  async setNickname(nickname: string): Promise<void> {
+    if (this.account === null) throw new Error("Nejsi přihlášen.");
+    await this.remote.setNickname(this.account.id, nickname);
+  }
+
+  /** Statistics of all players in a game. Sends pending saves first, so the player's own
+   * game counts. */
+  async gameStats(game: string): Promise<GameStats> {
+    await this.queue.flush();
+    return this.remote.gameStats(game);
+  }
+
+  async playerRanking(): Promise<Ranking> {
+    await this.queue.flush();
+    return this.remote.playerRanking();
   }
 
   linkEmail(email: string): Promise<void> {

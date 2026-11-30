@@ -1,12 +1,13 @@
-# AGENTS.md – slovo
+# AGENTS.md – SLOVO
 
 Instructions for coding agents. `CLAUDE.md` only contains `@AGENTS.md`.
 
 ## What this is
 
-"slovo" is a daily Czech word game at https://slovo.zz-doupe.com. The player guesses the
-secret word of the day. Each guess gets a rank by how close its meaning is to the secret
-word. A personal project of Zbyšek Zapadlík; it is not a Spacemanic product.
+"SLOVO" is a Czech word game at https://slovo.zz-doupe.com. The player guesses a secret
+word; each guess gets a rank by how close its meaning is to the secret word. Words are
+numbered with no daily limit, and a harder mega word changes every week. A personal
+project of Zbyšek Zapadlík; it is not a Spacemanic product.
 
 ## Standards
 
@@ -24,23 +25,23 @@ one side changes the other side and the contract in the same commit.
 | `make test` | pytest and vitest |
 | `make e2e` | Playwright against the production build with fixture data |
 | `make build` | production build into `web/dist` |
-| `make generate` | day files from a local bundle, with a dev seed |
+| `make generate` | game files from a local bundle, with a dev seed |
 | `make run` | `generate`, then the Vite dev server |
 
 Run `make lint test` before every commit.
 
 ## Layout
 
-- `generator/`: Python. Vocabulary, word vectors (one-off), daily rank files (CI).
+- `generator/`: Python. Vocabulary, word vectors and secret-word lists (one-off), rank files per game (CI).
 - `web/`: Vite + strict TypeScript, no framework. The game UI.
-- `supabase/`: database migrations and tests (player progress).
+- `supabase/`: database migrations and tests (progress, nicknames, statistics of all players).
 - `docs/`: data contract, decisions, shared test vectors.
-- `.github/workflows/deploy.yml`: checks, the daily build and the deploy to GitHub Pages.
+- `.github/workflows/deploy.yml`: checks, migrations, the nightly build and the deploy to GitHub Pages.
 
 ## Rules for this project
 
 - Commits: Conventional Commits; commit only the files of the task.
 - No new dependency unless a human asks for it.
-- No secrets in git. `WORD_SEED` is a GitHub secret; never print it or a future day's word.
-- Never commit day files, the bundle or anything that shows a future secret word.
+- No secrets in git. `WORD_SEED` is a GitHub secret; never print it or a secret word.
+- Never commit game files, the bundle or anything that shows the order of the secret words.
 - No text, image or code from other word games.

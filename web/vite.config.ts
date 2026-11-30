@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
       target: "es2022",
     },
     test: {
-      include: ["src/**/*.test.ts", "build/**/*.test.ts"],
+      include: ["src/**/*.test.ts", "build/**/*.test.ts", "e2e/**/*.test.ts"],
       environment: "node",
     },
   };

@@ -1,12 +1,12 @@
-// Sends saved days to the server in the background, a short time after the last change.
+// Sends saved games to the server in the background, a short time after the last change.
 
-import type { DayProgress } from "./progress";
+import type { GameProgress } from "./progress";
 
-export type SaveFn = (day: DayProgress) => Promise<void>;
+export type SaveFn = (p: GameProgress) => Promise<void>;
 export type ErrorFn = (err: unknown) => void;
 
 export class SyncQueue {
-  private readonly pending = new Map<string, DayProgress>();
+  private readonly pending = new Map<string, GameProgress>();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -15,26 +15,26 @@ export class SyncQueue {
     private readonly delayMs = 800,
   ) {}
 
-  /** Queues a day. A later change of the same day replaces the earlier one. */
-  push(day: DayProgress): void {
-    this.pending.set(day.date, day);
+  /** Queues a game. A later change of the same game replaces the earlier one. */
+  push(p: GameProgress): void {
+    this.pending.set(p.game, p);
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       void this.flush();
     }, this.delayMs);
   }
 
-  /** Sends all queued days now. A failed day goes back into the queue. */
+  /** Sends all queued games now. A failed game goes back into the queue. */
   async flush(): Promise<void> {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
-    const days = [...this.pending.values()];
+    const games = [...this.pending.values()];
     this.pending.clear();
-    for (const day of days) {
+    for (const p of games) {
       try {
-        await this.save(day);
+        await this.save(p);
       } catch (err: unknown) {
-        if (!this.pending.has(day.date)) this.pending.set(day.date, day);
+        if (!this.pending.has(p.game)) this.pending.set(p.game, p);
         this.onError(err);
       }
     }

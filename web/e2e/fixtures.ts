@@ -1,49 +1,70 @@
-// A tiny day of data for tests and local development. The secret word is "pes".
+// A tiny set of game data for tests and local development, built by the rules of
+// docs/DATA-FORMAT.md. Words: p1 "pes", p2 "strom", p3 "hvězda". Mega word: "měsíc".
+// Last week's mega word: "slunce".
 import { createHash } from "node:crypto";
+import { addDays, pragueMonday } from "../src/week.ts";
 
-export const SECRET = "pes";
-export const HASH_LEN = 10;
-export const SIZE = 5000;
+export const WORDS = [
+  "pes", "kočka", "vlk", "kost", "pták", "auto", "stůl", "voda", "strom", "les",
+  "list", "hvězda", "měsíc", "slunce", "ruka", "noc",
+] as const;
 
-export const RANKS: Readonly<Record<string, number>> = {
-  pes: 1,
-  kočka: 2,
-  vlk: 3,
-  kost: 10,
-  pták: 250,
-  auto: 800,
-  stůl: 2000,
-  voda: 5000,
+export const FORMS: Readonly<Record<string, string>> = {
+  psa: "pes",
+  psovi: "pes",
+  kočky: "kočka",
+  stromy: "strom",
+  ruce: "ruka",
 };
 
-export const FORMS: Readonly<Record<string, string>> = { psa: "pes", psovi: "pes", kočky: "kočka" };
+/** Each game: the words from the secret (rank 1) to the least similar. */
+const ORDER: Readonly<Record<string, readonly string[]>> = {
+  pes: ["pes", "kočka", "vlk", "kost", "pták", "ruka", "auto", "stůl", "les", "strom", "list", "voda", "noc", "měsíc", "slunce", "hvězda"],
+  strom: ["strom", "les", "list", "pták", "slunce", "voda", "kost", "vlk", "pes", "kočka", "ruka", "noc", "měsíc", "hvězda", "auto", "stůl"],
+  hvězda: ["hvězda", "měsíc", "slunce", "noc", "pták", "les", "strom", "list", "voda", "vlk", "pes", "kočka", "kost", "ruka", "stůl", "auto"],
+  měsíc: ["měsíc", "hvězda", "noc", "slunce", "voda", "les", "strom", "list", "pták", "vlk", "pes", "kočka", "kost", "ruka", "auto", "stůl"],
+};
 
-function hash(date: string, word: string): string {
-  return createHash("sha256").update(`${date}|${word}`, "utf8").digest("hex").slice(0, HASH_LEN);
+export const WORD_SECRETS = ["pes", "strom", "hvězda"] as const;
+export const WEEK_SECRET = "měsíc";
+export const LAST_WEEK_SECRET = "slunce";
+
+/** Masks Uint16 little-endian ranks with sha256("slovo|" + id), as the generator does. */
+export function encodeGame(id: string, ranks: readonly number[]): Uint8Array {
+  const key = createHash("sha256").update(`slovo|${id}`, "utf8").digest();
+  const out = new Uint8Array(ranks.length * 2);
+  ranks.forEach((r, i) => {
+    out[i * 2] = (r & 0xff) ^ (key[(i * 2) % 32] ?? 0);
+    out[i * 2 + 1] = (r >> 8) ^ (key[(i * 2 + 1) % 32] ?? 0);
+  });
+  return out;
 }
 
-/** The day file for a date, as the generator would write it. */
-export function dayFile(date: string): object {
-  const ranks: Record<string, number> = {};
-  for (const [w, r] of Object.entries(RANKS)) ranks[hash(date, w)] = r;
-  return { v: 1, date, size: SIZE, hashLen: HASH_LEN, ranks };
+/** The rank file of a game whose secret word is `secret`. */
+export function gameFile(id: string, secret: string): Uint8Array {
+  const order = ORDER[secret];
+  if (order?.length !== WORDS.length) throw new Error(`No fixture order for ${secret}.`);
+  const ranks = WORDS.map((w) => order.indexOf(w) + 1);
+  return encodeGame(id, ranks);
 }
 
-export function formsFile(): object {
-  return { v: 1, forms: FORMS };
+export function currentWeek(): string {
+  return pragueMonday(new Date());
 }
 
-export function answerFile(date: string): object {
-  return { v: 1, date, word: "kost" };
-}
-
-/** Today in Prague, as the app computes it. */
-export function pragueToday(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());
-}
-
-export function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+/** Every fixture file by its path under /data/. */
+export function dataFiles(): Map<string, string | Uint8Array> {
+  const week = currentWeek();
+  const lastWeek = addDays(week, -7);
+  const files = new Map<string, string | Uint8Array>();
+  files.set("words.json", JSON.stringify({ v: 2, words: WORDS }));
+  files.set("forms.json", JSON.stringify({ v: 2, forms: FORMS }));
+  files.set("games.json", JSON.stringify({ v: 2, words: WORD_SECRETS.length, week, lastWeek }));
+  WORD_SECRETS.forEach((secret, i) => {
+    const id = `p${String(i + 1)}`;
+    files.set(`games/${id}.bin`, gameFile(id, secret));
+  });
+  files.set(`games/w${week}.bin`, gameFile(`w${week}`, WEEK_SECRET));
+  files.set(`games/w${lastWeek}.answer.json`, JSON.stringify({ v: 2, id: `w${lastWeek}`, word: LAST_WEEK_SECRET }));
+  return files;
 }

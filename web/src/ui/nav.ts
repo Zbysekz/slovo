@@ -1,9 +1,9 @@
-// Switches between the views (game, stats, help, account).
+// Switches between the views (word game, mega word, stats, help, account).
 
-export type ViewName = "game" | "stats" | "help" | "account";
+export type ViewName = "game" | "week" | "stats" | "help" | "account";
 
 function isView(v: string | undefined): v is ViewName {
-  return v === "game" || v === "stats" || v === "help" || v === "account";
+  return v === "game" || v === "week" || v === "stats" || v === "help" || v === "account";
 }
 
 export function showView(name: ViewName): void {

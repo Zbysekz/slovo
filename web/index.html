@@ -3,91 +3,151 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="slovo – denní hra se slovy. Hádej tajné slovo podle toho, jak blízko je významem." />
+    <meta name="color-scheme" content="dark light" />
+    <script src="/theme-init.js"></script>
+    <meta name="description" content="SLOVO – hra se slovy. Hádej tajné slovo podle toho, jak blízko je významem." />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>slovo</title>
+    <title>SLOVO</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#f6efe6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1d1a24" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#19161f" />
   </head>
   <body>
     <header class="top">
-      <h1 class="logo"><span class="logo-mark" aria-hidden="true"></span>slovo</h1>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Přepnout na světlý režim">☀️</button>
+      <h1 class="logo">
+        <a id="home-link" class="logo-link" href="/" aria-label="SLOVO – úvodní stránka">
+          <span class="logo-mark" aria-hidden="true"></span><span class="logo-text">SLOVO</span>
+        </a>
+      </h1>
       <nav class="nav" aria-label="Hlavní menu">
-        <button type="button" class="nav-btn" data-view="game" aria-current="page">Hra</button>
+        <button type="button" class="nav-btn" data-view="game" aria-current="page">Slovo</button>
+        <button type="button" class="nav-btn nav-mega" data-view="week">Megaslovo</button>
         <button type="button" class="nav-btn" data-view="stats">Statistiky</button>
         <button type="button" class="nav-btn" data-view="help">Jak hrát</button>
         <button type="button" class="nav-btn" data-view="account">Účet</button>
       </nav>
     </header>
 
+    <template id="board-template">
+      <div class="board-head">
+        <h2 class="board-title" data-role="title"></h2>
+        <p class="board-info" data-role="info"></p>
+      </div>
+      <ul class="legend" aria-label="Co znamenají ikony">
+        <li class="band-win"><span aria-hidden="true">🎯</span> 1</li>
+        <li class="band-hot"><span aria-hidden="true">🔥</span> do 300</li>
+        <li class="band-warm"><span aria-hidden="true">🌡️</span> do 1500</li>
+        <li class="band-cold"><span aria-hidden="true">🧊</span> dál</li>
+      </ul>
+      <form class="guess-form" data-role="form" autocomplete="off">
+        <input
+          data-role="input"
+          name="guess"
+          type="text"
+          lang="cs"
+          maxlength="40"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="send"
+          placeholder="Napiš slovo…"
+          aria-label="Tvůj tip"
+        />
+        <button type="submit" class="primary">Zkusit</button>
+      </form>
+      <p class="message" data-role="message" role="status" aria-live="polite"></p>
+
+      <div class="done" data-role="done" hidden>
+        <h3 class="done-title" data-role="done-title"></h3>
+        <p data-role="done-text"></p>
+        <p class="others" data-role="others" hidden></p>
+        <div class="done-actions">
+          <button type="button" class="primary" data-role="share">Zkopírovat výsledek</button>
+          <button type="button" class="next" data-role="next">Další slovo →</button>
+        </div>
+        <p class="share-msg" data-role="share-msg" aria-live="polite"></p>
+      </div>
+
+      <ol class="guesses last" data-role="last" aria-label="Poslední tip"></ol>
+      <p class="guess-count" data-role="count"></p>
+      <ol class="guesses" data-role="list" aria-label="Tvoje tipy podle pořadí"></ol>
+      <div class="board-foot">
+        <button type="button" class="giveup" data-role="giveup">Vzdát se a ukázat slovo</button>
+      </div>
+    </template>
+
     <main id="app">
       <section id="view-game" class="view" data-view="game">
-        <p id="day-info" class="day-info"></p>
-        <form id="guess-form" class="guess-form" autocomplete="off">
-          <input
-            id="guess-input"
-            name="guess"
-            type="text"
-            lang="cs"
-            maxlength="40"
-            autocapitalize="off"
-            autocorrect="off"
-            spellcheck="false"
-            enterkeyhint="send"
-            placeholder="Napiš slovo…"
-            aria-label="Tvůj tip"
-          />
-          <button type="submit" class="primary">Zkusit</button>
-        </form>
-        <p id="message" class="message" role="status" aria-live="polite"></p>
+        <div id="word-board" class="board"></div>
+      </section>
 
-        <div id="win" class="win" hidden>
-          <h2>Uhodnuto!</h2>
-          <p id="win-text"></p>
-          <button type="button" id="share-btn" class="primary">Zkopírovat výsledek</button>
-          <p id="share-msg" class="share-msg" aria-live="polite"></p>
+      <section id="view-week" class="view" data-view="week" hidden>
+        <div class="mega-banner">
+          <p class="mega-kicker">Týdenní výzva</p>
+          <p class="mega-lead">Jedno těžké slovo pro všechny na celý týden.</p>
         </div>
+        <div id="week-board" class="board"></div>
 
-        <ol id="last-guess" class="guesses last" aria-label="Poslední tip"></ol>
-        <p id="guess-count" class="guess-count"></p>
-        <ol id="guess-list" class="guesses" aria-label="Tvoje tipy podle pořadí"></ol>
-        <p id="yesterday" class="yesterday" hidden></p>
+        <div class="week-stats">
+          <h2>Žebříček týdne</h2>
+          <p id="week-lb-state" class="players-state"></p>
+          <div id="week-lb" hidden>
+            <dl id="week-totals" class="stats compact"></dl>
+            <ol id="week-top" class="top-list"></ol>
+            <p id="week-me" class="players-me"></p>
+            <h3>Na kolik tipů hráči uhodli</h3>
+            <ul id="week-buckets" class="buckets"></ul>
+          </div>
+          <p id="week-last" class="last-week" hidden></p>
+        </div>
       </section>
 
       <section id="view-stats" class="view" data-view="stats" hidden>
-        <h2>Statistiky</h2>
+        <h2>Tvoje statistika</h2>
         <dl id="stats" class="stats"></dl>
+
+        <h2>Žebříček hráčů</h2>
+        <p id="ranking-state" class="players-state"></p>
+        <div id="ranking" hidden>
+          <p class="hint">Kdo uhodl nejvíc slov.</p>
+          <ol id="ranking-top" class="top-list"></ol>
+          <p id="ranking-me" class="players-me"></p>
+        </div>
+        <p class="hint">Ostatní vidí jen tvou přezdívku, nikdy e-mail. Přezdívku nastavíš v sekci Účet.</p>
       </section>
 
       <section id="view-help" class="view prose" data-view="help" hidden>
         <h2>Jak hrát</h2>
         <p>
-          Každý den je jedno tajné slovo. Tvým úkolem je ho uhodnout. Ke každému tipu dostaneš
-          <strong>pořadí</strong>: číslo, které říká, jak blízko je tvé slovo tajnému slovu
-          <em>významem</em>. Tajné slovo má pořadí 1. Slovo s pořadím 2 je mu významem nejbližší,
-          a tak dál až k tisícům slov, která s ním nemají nic společného.
+          Tvým úkolem je uhodnout tajné slovo. Ke každému tipu dostaneš <strong>pořadí</strong>:
+          číslo, které říká, jak blízko je tvé slovo tajnému slovu <em>významem</em>. Tajné slovo má
+          pořadí 1. Slovo s pořadím 2 je mu významem nejbližší, a tak dál až k tisícům slov, která
+          s ním nemají nic společného.
         </p>
         <p>
           Nejde o podobnost písmen. „Kočka“ může být blízko slovu „pes“, ale „kočár“ ne. Blízkost
           spočítal počítačový model z velkého množství českých textů, takže se občas splete.
         </p>
         <ul>
+          <li>Slov můžeš hrát, kolik chceš. Po uhodnutí přijde další.</li>
+          <li>
+            Každý týden je jedno <strong>megaslovo</strong>: těžší slovo pro všechny. Nové přijde
+            v neděli o půlnoci.
+          </li>
+          <li>Když už nevíš kudy kam, můžeš to vzdát. Ukážu ti slovo a jdeš na další.</li>
           <li>Tajné slovo je vždy podstatné jméno.</li>
-          <li>Piš slova v základním tvaru. Běžné tvary (třeba „psa“) převedeme na základní sami.</li>
-          <li>🔥 pořadí do 300 – hoří, 🟧 do 1500 – teplo, 🧊 dál – zima.</li>
-          <li>Nové slovo je každý den o půlnoci pražského času.</li>
+          <li>Piš slova v základním tvaru. Běžné tvary (třeba „psa“) převedu na základní sám.</li>
+          <li>🎯 pořadí 1 – uhodnuto, 🔥 do 300 – hoří, 🌡️ do 1500 – teplo, 🧊 dál – zima.</li>
         </ul>
 
         <h3>Soukromí</h3>
         <p>
-          Tvůj postup ukládáme v tomto prohlížeči. Když je zapnuté ukládání na server, ukládáme ho
+          Tvůj postup ukládám v tomto prohlížeči. Když je zapnuté ukládání na server, ukládám ho
           také do databáze Supabase v EU (Frankfurt), abys mohl pokračovat i na jiném zařízení.
-          Ukládáme jen tvoje tipy a jejich čas. E-mail jen tehdy, když ho sám připojíš. Žádnou
-          analytiku, reklamu ani sledovací cookies nepoužíváme. Všechna data můžeš kdykoli smazat
-          v sekci Účet.
+          Ukládám jen tvoje tipy a jejich čas, přezdívku, pokud si ji nastavíš, a e-mail jen tehdy,
+          když ho sám připojíš. Ostatní hráči vidí jen přezdívku a počet tipů. Žádnou analytiku,
+          reklamu ani sledovací cookies nepoužívám. Všechna data můžeš kdykoli smazat v sekci Účet.
         </p>
 
         <h3>Zdroje</h3>
@@ -101,6 +161,25 @@
       <section id="view-account" class="view" data-view="account" hidden>
         <h2>Účet</h2>
         <p id="account-state" class="account-state"></p>
+
+        <div id="account-nick" hidden>
+          <h3>Přezdívka</h3>
+          <p>Pod přezdívkou tě uvidí ostatní hráči v žebříčcích. E-mail se nikde neukazuje.</p>
+          <p id="nick-current" class="hint"></p>
+          <form id="nick-form" class="inline-form">
+            <input
+              id="nick-input"
+              type="text"
+              minlength="3"
+              maxlength="20"
+              required
+              autocomplete="nickname"
+              placeholder="např. Slovožrout"
+              aria-label="Přezdívka"
+            />
+            <button type="submit" class="primary">Uložit</button>
+          </form>
+        </div>
 
         <div id="account-local" hidden>
           <p>Ukládání na server není zapnuté. Postup se ukládá jen v tomto prohlížeči.</p>
@@ -130,7 +209,7 @@
 
         <div id="account-delete" hidden>
           <h3>Smazat data</h3>
-          <p>Smaže účet a všechny uložené tipy na serveru i v tomto prohlížeči. Nejde to vrátit.</p>
+          <p>Smaže účet, přezdívku a všechny uložené tipy na serveru i v tomto prohlížeči. Nejde to vrátit.</p>
           <button type="button" id="delete-data" class="danger">Smazat moje data</button>
         </div>
       </section>

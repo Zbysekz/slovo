@@ -1,0 +1,44 @@
+// Game ids (docs/DATA-FORMAT.md): words are "p<n>", weekly mega words are "w<monday>".
+
+export type GameKind = "word" | "week";
+
+const WORD_ID = /^p([1-9][0-9]*)$/u;
+const WEEK_ID = /^w(\d{4}-\d{2}-\d{2})$/u;
+
+export function wordId(n: number): string {
+  return `p${String(n)}`;
+}
+
+export function weekId(monday: string): string {
+  return `w${monday}`;
+}
+
+/** The word number of a "p<n>" id, or null for any other id. */
+export function wordNumber(id: string): number | null {
+  const m = WORD_ID.exec(id);
+  return m?.[1] === undefined ? null : Number(m[1]);
+}
+
+/** The Monday of a "w<monday>" id, or null for any other id. */
+export function weekMonday(id: string): string | null {
+  return WEEK_ID.exec(id)?.[1] ?? null;
+}
+
+export function isGameId(id: string): boolean {
+  return wordNumber(id) !== null || weekMonday(id) !== null;
+}
+
+export function kindOf(id: string): GameKind {
+  return weekMonday(id) === null ? "word" : "week";
+}
+
+/**
+ * The word to play: the lowest number from 1 to published that the player has not
+ * finished. Null when every published word is finished.
+ */
+export function nextWord(finished: ReadonlySet<string>, published: number): number | null {
+  for (let n = 1; n <= published; n++) {
+    if (!finished.has(wordId(n))) return n;
+  }
+  return null;
+}

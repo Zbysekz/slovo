@@ -1,110 +1,175 @@
-// Starts the game: loads the day, draws it, and wires the input and the account.
+// Starts the game: loads the word list, opens the next word and the weekly mega word, and
+// wires the menu, the statistics and the account.
 
 import "@fontsource/nunito/400.css";
 import "@fontsource/nunito/700.css";
 import "@fontsource/nunito/800.css";
+import "@fontsource/nunito/900.css";
 import "./style.css";
 
-import { type DayData, DataSource } from "./data";
-import { addDays, pragueDate } from "./day";
+import { DataSource, type Published, type Vocab } from "./data";
 import { readEnv } from "./env";
-import { judge } from "./game";
+import { nextWord, weekId, wordId } from "./games";
 import { Online } from "./online";
-import { addGuess, type DayProgress, emptyDay } from "./progress";
+import type { GameProgress } from "./progress";
 import { Remote } from "./remote";
-import { shareText } from "./share";
-import { computeStats } from "./stats";
+import { computeStats, finishedIds } from "./stats";
 import { LocalCache } from "./storage";
+import { setupTheme } from "./theme";
 import { captchaToken } from "./turnstile";
-import { renderAccount, setupAccount } from "./ui/accountView";
+import { loadNickname, renderAccount, setupAccount } from "./ui/accountView";
+import { Board, othersLine } from "./ui/board";
 import { byId } from "./ui/dom";
-import { renderDayInfo, renderGuesses, showMessage, showYesterday, verdictMessage } from "./ui/gameView";
-import { setupNav } from "./ui/nav";
-import { reportError } from "./ui/status";
-import { renderStats } from "./ui/statsView";
+import { setupNav, showView } from "./ui/nav";
+import { errorText, reportError } from "./ui/status";
+import {
+  renderRanking,
+  renderRankingState,
+  renderStats,
+  renderWeekBoard,
+  renderWeekBoardState,
+} from "./ui/statsView";
+import { pragueMonday, timeLeftText, weekEnd } from "./week";
 
-const today = pragueDate(new Date());
+const BASE = import.meta.env.BASE_URL;
 const cache = new LocalCache(window.localStorage);
-const source = new DataSource(`${import.meta.env.BASE_URL}data/`, (url) => fetch(url));
+const source = new DataSource(`${BASE}data/`, (url) => fetch(url));
+const shareUrl = window.location.origin + BASE;
 
-let data: DayData | null = null;
+let vocab: Vocab | null = null;
 let forms: ReadonlyMap<string, string> = new Map();
-let latestWord: string | null = null;
+let published: Published | null = null;
 let online: Online | null = null;
+let weekOpened = false;
 
-function loadToday(): DayProgress {
-  try {
-    return cache.load(today);
-  } catch (err: unknown) {
-    reportError(err);
-    return emptyDay(today);
-  }
+const words = (): { vocab: Vocab; forms: ReadonlyMap<string, string> } | null =>
+  vocab === null ? null : { vocab, forms };
+
+const template = byId("board-template", HTMLTemplateElement);
+
+const wordBoard = new Board(byId("word-board", HTMLDivElement), template, {
+  kind: "word",
+  cache,
+  words,
+  onSave: (p) => online?.save(p),
+  onFinished: (p) => {
+    showOthers(p);
+  },
+  onNext: () => {
+    openNextWord().catch(reportError);
+  },
+  shareUrl,
+});
+
+const weekBoard = new Board(byId("week-board", HTMLDivElement), template, {
+  kind: "week",
+  cache,
+  words,
+  onSave: (p) => online?.save(p),
+  onFinished: () => {
+    refreshWeekBoard();
+  },
+  shareUrl,
+});
+
+/** The line about other players under a finished word. Nothing when offline. */
+function showOthers(p: GameProgress): void {
+  if (online === null) return;
+  online.gameStats(p.game).then(
+    (s) => {
+      if (wordBoard.gameId() === p.game && s.players > 0) wordBoard.setOthers(othersLine(s.solved, s.players, s.averageGuesses));
+    },
+    (err: unknown) => {
+      wordBoard.setOthers(`Statistiku ostatních teď nejde načíst: ${errorText(err)}`);
+    },
+  );
 }
 
-let day = loadToday();
+async function openNextWord(): Promise<void> {
+  if (vocab === null || published === null) return;
+  const n = nextWord(finishedIds(cache.all()), published.words);
+  if (n === null) {
+    wordBoard.showEmpty("Všechno hotovo!", "Prošel jsi všechna slova. Nová brzy přibudou, zkus zatím megaslovo.");
+    return;
+  }
+  wordBoard.showEmpty(`Slovo č. ${String(n)}`, "Načítám…");
+  const game = await source.game(wordId(n), vocab);
+  wordBoard.open(game, `Slovo č. ${String(n)}`, "Uhodni slovo podle významu. Slov můžeš hrát, kolik chceš.");
+}
 
+function weekInfo(): string {
+  if (published === null) return "";
+  const left = weekEnd(published.week).getTime() - Date.now();
+  if (left <= 0) return "Nové megaslovo se právě chystá. Zkus to za chvíli.";
+  return `Nové megaslovo v neděli o půlnoci · zbývá ${timeLeftText(left)}`;
+}
+
+async function openWeek(): Promise<void> {
+  if (vocab === null || published === null || weekOpened) return;
+  weekOpened = true;
+  weekBoard.showEmpty("Megaslovo týdne", "Načítám…");
+  const id = weekId(published.week);
+  try {
+    weekBoard.open(await source.game(id, vocab), "Megaslovo týdne", weekInfo());
+  } catch (err: unknown) {
+    weekOpened = false;
+    weekBoard.showEmpty("Megaslovo týdne", errorText(err));
+  }
+  const last = await source.weekAnswer(weekId(published.lastWeek));
+  const p = byId("week-last", HTMLParagraphElement);
+  p.hidden = last === null;
+  p.textContent = last === null ? "" : `Minulé megaslovo bylo: ${last}`;
+}
+
+function refreshWeekBoard(): void {
+  if (published === null) return;
+  if (online === null) {
+    renderWeekBoardState("Žebříček potřebuje připojení k serveru.");
+    return;
+  }
+  online.gameStats(weekId(published.week)).then(renderWeekBoard, (err: unknown) => {
+    renderWeekBoardState(`Žebříček teď nejde načíst: ${errorText(err)}`);
+  });
+}
+
+function showStats(): void {
+  renderStats(computeStats(cache.all(), published?.week ?? pragueMonday(new Date())));
+  if (online === null) {
+    renderRankingState("Žebříček hráčů potřebuje připojení k serveru.");
+    return;
+  }
+  renderRankingState("Načítám…");
+  online.playerRanking().then(renderRanking, (err: unknown) => {
+    renderRankingState(`Žebříček teď nejde načíst: ${errorText(err)}`);
+  });
+}
+
+/** Draws everything that depends on the cache or the account again. */
 function redraw(): void {
-  day = loadToday();
-  renderGuesses(day, data?.size ?? 1, latestWord);
+  wordBoard.redraw();
+  weekBoard.redraw();
   renderAccount(online !== null, online?.account ?? null);
 }
 
-async function onGuess(input: HTMLInputElement): Promise<void> {
-  if (data === null) return;
-  const verdict = await judge(input.value, data, forms, day);
-  const msg = verdictMessage(verdict);
-  showMessage(msg.text, msg.error);
-  if (verdict.kind === "ok" || verdict.kind === "duplicate") {
-    input.value = "";
-    latestWord = verdict.word;
-  }
-  if (verdict.kind === "ok") {
-    day = addGuess(day, { w: verdict.word, r: verdict.rank, t: new Date().toISOString() });
-    cache.save(day);
-    online?.save(day);
-  }
-  renderGuesses(day, data.size, latestWord);
-}
-
-function setupGame(): void {
-  const input = byId("guess-input", HTMLInputElement);
-  byId("guess-form", HTMLFormElement).addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    onGuess(input).catch(reportError);
-  });
-  byId("share-btn", HTMLButtonElement).addEventListener("click", () => {
-    const text = shareText(day, window.location.origin + import.meta.env.BASE_URL);
-    navigator.clipboard.writeText(text).then(
-      () => {
-        byId("share-msg", HTMLParagraphElement).textContent = "Zkopírováno. Vlož ho kamarádům.";
-      },
-      (err: unknown) => {
-        reportError(err);
-      },
-    );
-  });
-}
-
 async function loadData(): Promise<void> {
-  const input = byId("guess-input", HTMLInputElement);
-  input.disabled = true;
-  const [dayRes, formsRes] = await Promise.allSettled([source.day(today), source.forms()]);
+  wordBoard.showEmpty("SLOVO", "Načítám slova…");
+  const [wordsRes, formsRes, pubRes] = await Promise.allSettled([source.words(), source.forms(), source.published()]);
   if (formsRes.status === "fulfilled") forms = formsRes.value;
   else reportError(formsRes.reason);
-  if (dayRes.status === "rejected") {
-    showMessage(dayRes.reason instanceof Error ? dayRes.reason.message : "Hru nelze načíst.", true);
+  if (wordsRes.status === "rejected" || pubRes.status === "rejected") {
+    const reason: unknown = wordsRes.status === "rejected" ? wordsRes.reason : (pubRes as PromiseRejectedResult).reason;
+    wordBoard.showEmpty("Hru nejde načíst", errorText(reason));
     return;
   }
-  data = dayRes.value;
-  input.disabled = false;
-  input.focus();
-  redraw();
+  vocab = wordsRes.value;
+  published = pubRes.value;
+  await openNextWord();
 }
 
 function startOnline(): void {
   const env = readEnv(import.meta.env);
   if (env.supabase === null) return;
-  const remote = new Remote({ ...env.supabase, redirectTo: window.location.origin + import.meta.env.BASE_URL });
+  const remote = new Remote({ ...env.supabase, redirectTo: shareUrl });
   online = new Online(remote, cache, redraw, reportError);
   setupAccount(online);
   const siteKey = env.turnstileSiteKey;
@@ -113,12 +178,30 @@ function startOnline(): void {
   online.start(captcha).catch(reportError);
 }
 
+function setupHome(): void {
+  const link = byId("home-link", HTMLAnchorElement);
+  link.href = BASE;
+  link.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    showView("game");
+    window.scrollTo({ top: 0 });
+  });
+}
+
 function main(): void {
-  renderDayInfo(today);
-  setupGame();
+  setupTheme(byId("theme-toggle", HTMLButtonElement), window.localStorage);
+  cache.dropLegacy();
+  setupHome();
   setupNav((view) => {
-    if (view === "stats") renderStats(computeStats(cache.all(), today));
-    if (view === "account") renderAccount(online !== null, online?.account ?? null);
+    if (view === "week") {
+      openWeek().catch(reportError);
+      refreshWeekBoard();
+    }
+    if (view === "stats") showStats();
+    if (view === "account") {
+      renderAccount(online !== null, online?.account ?? null);
+      if (online?.account) loadNickname(online);
+    }
   });
   try {
     startOnline();
@@ -127,10 +210,15 @@ function main(): void {
   }
   redraw();
   loadData().catch(reportError);
-  source.answer(addDays(today, -1)).then(showYesterday, reportError);
-  // A tab left open past midnight starts the new day when the player comes back.
+  // The countdown to the next mega word moves once a minute.
+  setInterval(() => {
+    if (weekBoard.gameId() !== null) weekBoard.setInfo(weekInfo());
+  }, 60_000);
+  // A tab left open past the end of the week loads the new mega word when the player
+  // comes back.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && pragueDate(new Date()) !== today) window.location.reload();
+    if (document.visibilityState !== "visible" || published === null) return;
+    if (Date.now() >= weekEnd(published.week).getTime()) window.location.reload();
   });
 }
 

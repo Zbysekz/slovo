@@ -7,38 +7,52 @@ to carry the company identity do not apply.
 
 ## Architecture
 
-- **No server of our own.** GitHub Pages serves the app and the day files. Supabase
+- **No server of our own.** GitHub Pages serves the app and the game files. Supabase
   (hosted Postgres) keeps player progress, and the browser talks to it directly. There is
   no backend to patch, scan or keep running.
-- **Ranks are computed ahead of time.** A GitHub Action writes the files for today and
-  tomorrow just after midnight in Prague. Only those days are on the site.
-- **The answer is only hashed, not secret.** The vocabulary is public, so a programmer can
-  find the day's word by hashing every word. Only a server can stop that, and the game
-  does not need that level of protection. The hash stops a casual look at the file.
-- **No leaderboard.** The browser computes the rank, so a score could be faked.
+- **Two kinds of game.** Numbered words (`p1`, `p2`, …) have no daily limit: a player goes
+  on to the next word after solving one or giving up. Every player gets the same word for
+  the same number, so the statistics of a word mean something. The weekly mega word
+  (`w<monday>`) changes at midnight from Sunday to Monday, Prague time, and is chosen from
+  harder words. (The first version had one word a day; the owner dropped the daily limit.)
+- **Ranks are computed ahead of time.** A GitHub Action writes one rank file per game:
+  1000 word games and the mega word of the week. It runs every night; the run on the night
+  from Sunday to Monday brings the new mega word.
+- **Rank files are binary.** One 16-bit rank per word index, 57 KB per game. JSON with a
+  hash per word was 260 KB per game; 1000 games would not have fitted well on GitHub Pages.
+- **The answer is only masked, not secret.** The rank file holds the answer (rank 1), so
+  "Vzdát se" can show it without a server. A XOR mask stops a casual look at the file; a
+  programmer can still read it. Only a server could stop that, and the game does not need
+  that level of protection.
+- **Statistics of all players are for fun.** The browser computes the ranks, so a player
+  can fake a result. The server functions (`game_stats`, `player_ranking`) return only
+  totals, nicknames and counts, never a user id, an e-mail or a guessed word.
 - **Word data:** base words and their inflected forms come from the Czech Wiktionary
   (kaikki.org extract, CC BY-SA). The frequency comes from `wordfreq` (CC BY-SA 4.0). The
   Hunspell dictionary was tried and dropped: it mixes inflected forms ("psa", "domu") into
   its base-word list.
-- **Secret words** are ~3000 common nouns, chosen by frequency and filtered automatically
-  (no function words, no vulgar, rare or dated words). The list is public; the order of the
-  days comes from the `WORD_SEED` secret. A person reviews the list once by hand.
-- **Day boundary** is midnight `Europe/Prague`. The schedule runs at 23:05 UTC (00:05 in
-  winter, 01:05 in summer). Tomorrow's file is already on the site, so the game works at
-  midnight before the run.
+- **Secret words** (`generator/data/words.txt`, `generator/data/hard.txt`) are plain nouns:
+  no function words, proper names, vulgar, rare or dated words. Common words are the most
+  frequent nouns. Hard words have scattered nearest neighbours, so the ranks help less; the
+  most scattered tenth is skipped as noise (abbreviations, foreign words). The lists are
+  public; the order comes from the `WORD_SEED` secret. Adding or removing a word changes
+  the order of all games, so the lists are fixed before launch.
 - **Schedule keep-alive:** GitHub turns off schedules in a public repo after 60 days
   without a commit. The deploy job turns the workflow on again every day.
-- **Web app without a framework:** 4 views (game, stats, help, account), so strict
-  TypeScript without Vue (`WS-LANG-02` allows it below 5 views). Bundled Nunito font, no
-  analytics.
+- **Web app without a framework** (see `WS-LANG-02` below). Bundled Nunito font, no analytics.
+- **Dark theme by default**, with a switch in the header; the choice is kept in the browser
+  (`slovo:theme`). A 10-line plain script, `web/public/theme-init.js`, applies a saved
+  light theme before the first paint, so the page does not flash dark. It is the only
+  plain JavaScript (`WS-LANG-03` allows small helper snippets); CSP `script-src 'self'`
+  covers it.
 - **CSP** is a `<meta>` tag that only the production build adds (`web/build/csp.ts`); the dev
   server injects styles and would break it. It allows the Supabase URL and, if set,
   Cloudflare Turnstile.
 - **Accounts:** every player starts as an anonymous Supabase user. Linking Google needs
   "manual identity linking" turned on in Supabase. Signing in on another device merges that
   device's local guesses into the account; the old anonymous user stays unused in the
-  database. Signing out clears the local cache.
-- **Game number** 1 is `FIRST_DAY` in `web/src/day.ts`. Set it to the launch day.
+  database. Signing out clears the local cache. Players may set a nickname; other players
+  see only the nickname.
 
 ## Deviations from web-standards
 
@@ -51,7 +65,8 @@ to carry the company identity do not apply.
 | `WS-WK-02` | `robots.txt` allows indexing: a public game wants players. |
 | `WS-WK-03`, `WS-API-*`, `WS-DOC-01` | No API of our own. Supabase's API is used through its own client. |
 | `WS-IMG-*`, `WS-RUN-*` | No container and no service: static files only. |
-| `WS-DATA-04` | The day files and the bundle are static build output, not a data store. Player data is in Postgres (Supabase). |
+| `WS-DATA-04` | The game files and the bundle are static build output, not a data store. Player data is in Postgres (Supabase). |
 | `WS-DATA-05` | Progress rows are game state, not business records; the player can delete them (GDPR). |
+| `WS-LANG-02` | 5 views (word, mega word, stats, help, account) without Vue. The views share one game component and one data layer; a framework would add more than it saves for a small static game. |
 | `WS-LANG-01` | The generator is Python because numpy and the embedding models are Python. It is a build tool, not a service. |
 | `WS-REL-02` | No CI release job yet; `cz bump` runs by hand. |

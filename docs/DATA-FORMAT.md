@@ -1,85 +1,136 @@
-# Data format
+# Data format (version 2)
 
-The generator (`generator/`) writes static JSON files. The web app (`web/`) reads them. This
-file is the contract between the two. A change here is a breaking change for both sides.
+The generator (`generator/`) writes static files. The web app (`web/`) reads them. Supabase
+keeps player progress. This file is the contract between the three. A change here is a
+breaking change for all sides.
 
-All files are UTF-8 JSON. They are served under `/data/` on the site.
+## Games
+
+There are two kinds of game. Each has a **game id**:
+
+| Kind | Id | Example | Available |
+|---|---|---|---|
+| Word (no limit) | `p<n>`, n from 1 | `p1`, `p2`, `p37` | all published words, at any time |
+| Weekly mega word | `w<monday>` | `w2026-11-30` | from Monday 00:00 to Sunday 24:00, `Europe/Prague` |
+
+- Words are numbered. Every player gets the same word for the same number. A player plays
+  them in order: the next word is the lowest number that the player has not finished.
+  Finished means solved or given up.
+- The mega word changes at midnight from Sunday to Monday (Prague time). Its id is the date
+  of the Monday that starts its week. Mega words are chosen from harder words.
 
 ## Word normalisation
 
-Both sides normalise a word in the same way before they hash it or look it up:
+Both sides normalise a word in the same way before they look it up:
 
 1. Unicode NFC.
 2. Trim white space at both ends.
 3. Lower case (`toLocaleLowerCase("cs")` in TS, `str.lower()` in Python).
 4. A word is valid only if it matches `^[a-záčďéěíňóřšťúůýž]+$` after steps 1 to 3.
-   Anything else (spaces, digits, hyphens, foreign letters) is rejected before lookup.
+   Anything else is rejected before lookup.
 
-## `/data/forms.json`
+## Files under `/data/`
 
-Maps inflected forms to their base word (lemma), so that a guess of "psa" counts as "pes".
+### `/data/words.json`
 
-```json
-{ "v": 1, "forms": { "psa": "pes", "psovi": "pes", "domu": "dům" } }
-```
-
-- Only forms that differ from their lemma are listed.
-- The client normalises the guess, then replaces it with `forms[guess]` if present.
-- The file does not change from day to day (only when the vocabulary is rebuilt).
-
-## `/data/days/<YYYY-MM-DD>.json`
-
-The ranks for one day. The date is the game day in the `Europe/Prague` time zone.
+The vocabulary, in a fixed order. The index of a word in this list is its **word index**.
 
 ```json
-{ "v": 1, "date": "2026-12-01", "size": 38211, "hashLen": 10,
-  "ranks": { "547f88e80f": 1, "ee0738ad6d": 2, "...": 38211 } }
+{ "v": 2, "words": ["být", "mít", "pes", "..."] }
 ```
 
-- Key: the first `hashLen` hex characters of `sha256(utf8(date + "|" + lemma))`.
-- Value: rank, from 1 (the secret word) to `size` (the least similar word).
-- A lemma whose hash is not in `ranks` is not in the vocabulary: the UI says
-  "Tohle slovo neznám".
-- Test vectors for the hash: `docs/test-vectors.json`. Both test suites read that file.
+### `/data/forms.json`
 
-The hash only stops a casual look at the file from showing the answer. The vocabulary is
-public, so a programmer can find the answer by hashing every word. This is a known limit of
-a game without a server (see `docs/DECISIONS.md`).
-
-## `/data/days/<YYYY-MM-DD>.answer.json`
-
-The secret word of a past day. It is published only after that day has ended in Prague.
+Maps inflected forms to their base word, so that a guess of "psa" counts as "pes".
 
 ```json
-{ "v": 1, "date": "2026-11-30", "word": "pes" }
+{ "v": 2, "forms": { "psa": "pes", "psovi": "pes", "domu": "dům" } }
 ```
 
-The UI shows "Včerejší slovo bylo: …" when the file for yesterday exists. When it is missing
-(a 404), the UI shows nothing.
+The client normalises the guess, then replaces it with `forms[guess]` if present. If the
+result differs from what the player typed, the UI says so ("„ruce“ beru jako „ruka“").
 
-## Which files exist on the site
+### `/data/games.json`
 
-The daily deploy (shortly after midnight in Prague) publishes:
+What is published now.
 
-- `days/<today>.json` and `days/<tomorrow>.json` (tomorrow is there so that the game works
-  at midnight before the next deploy has run);
-- `days/<yesterday>.answer.json`;
-- `forms.json`.
+```json
+{ "v": 2, "words": 1000, "week": "2026-11-30", "lastWeek": "2026-11-23" }
+```
 
-Older days are not kept.
+- `words`: the highest published word number. Words `p1` to `p<words>` exist.
+- `week`: the Monday of the current mega word. `lastWeek`: the Monday of the previous one,
+  whose answer file exists.
+
+### `/data/games/<id>.bin`
+
+The ranks of one game: `p17.bin`, `w2026-11-30.bin`.
+
+- Content: one unsigned 16-bit little-endian number per word index, in the order of
+  `words.json`. The number is the rank of that word: 1 is the secret word, 2 the closest
+  word, up to the size of the vocabulary.
+- The bytes are masked: byte `i` of the file is XORed with byte `i mod 32` of
+  `sha256(utf8("slovo|" + id))`. The client applies the same XOR to read it.
+- The client gets the secret word as the word whose rank is 1. "Vzdát se" shows it.
+
+The mask stops a casual look at the file, not a determined one. Without a server, the
+secret word cannot be hidden from a programmer (see `docs/DECISIONS.md`).
+
+### `/data/games/w<monday>.answer.json`
+
+The secret word of the previous week, published once that week has ended.
+
+```json
+{ "v": 2, "id": "w2026-11-23", "word": "pes" }
+```
 
 ## Player progress (Supabase table `public.progress`)
 
-One row per player and game day. `guesses` is a JSON array in the order of entry:
+One row per player and game:
+
+| Column | Type | Note |
+|---|---|---|
+| `user_id` | uuid | the player |
+| `game` | text | game id, `p<n>` or `w<YYYY-MM-DD>` |
+| `guesses` | jsonb | `[{ "w": "pes", "r": 1532, "t": "2026-12-01T07:12:03.120Z" }]`, in order of entry |
+| `solved_at` | timestamptz | set when a guess has rank 1 |
+| `gave_up_at` | timestamptz | set when the player gave up |
+| `updated_at` | timestamptz | set by the server |
+
+- `w`: the base word (after normalisation and the forms map). `r`: its rank. `t`: time
+  of the guess (ISO 8601, UTC).
+- A game is **finished** when `solved_at` or `gave_up_at` is set. A player who gave up
+  cannot solve the game later (the answer was shown).
+- Merge of two copies (local cache and Supabase): the union of the guesses by `w`, keeping
+  the earliest `t`; `solved_at` and `gave_up_at` are each the earliest of the two.
+
+## Nicknames (Supabase table `public.profiles`)
+
+`user_id`, `nickname` (3 to 20 letters, digits, spaces, `_ . -`; no space at either end;
+unique without regard to case). Other players see only the nickname.
+
+## Statistics of all players (Supabase functions)
+
+Both functions run on the server and return JSON. They never return a user id, an e-mail
+or a guessed word.
+
+`public.game_stats(p_game text)`: one game.
 
 ```json
-[ { "w": "pes", "r": 1532, "t": "2026-12-01T07:12:03.120Z" } ]
+{ "game": "w2026-11-30", "players": 12, "solved": 7, "gaveUp": 2, "averageGuesses": 41.3,
+  "buckets": [1, 2, 2, 1, 1],
+  "top": [{ "nickname": "Béčko", "guesses": 9, "place": 1, "me": false }],
+  "me": { "guesses": 30, "place": 4 } }
 ```
 
-- `w`: the lemma (after normalisation and the forms map).
-- `r`: its rank on that day.
-- `t`: the time of the guess (ISO 8601, UTC).
+- `buckets`: solvers with 1–10, 11–25, 26–50, 51–100 and more than 100 guesses.
+- `top`: the 10 solvers with the fewest guesses. `nickname` is "Anonymní hráč" when unset.
+- `me`: the calling player's place, or `null` if not solved.
 
-`solved_at` is set when a guess has rank 1. A merge of two copies (local cache and
-Supabase) takes the union of the guesses by `w`, keeps the earliest `t` of each, and is
-solved if either copy is solved (the earliest `solved_at`).
+`public.player_ranking()`: words (`p…` games) solved per player, over all time.
+
+```json
+{ "players": 40,
+  "top": [{ "nickname": "Béčko", "solved": 120, "place": 1, "me": false }],
+  "me": { "solved": 12, "place": 17 } }
+```

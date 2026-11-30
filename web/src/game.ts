@@ -1,30 +1,31 @@
 // One guess: raw input in, a verdict out.
 
-import type { DayData } from "./data";
-import { wordHash } from "./hash";
-import type { DayProgress } from "./progress";
+import { type GameData, rankOf, type Vocab } from "./data";
+import type { GameProgress } from "./progress";
 import { isValidWord, normalise, toLemma } from "./text";
 
+/** input is what the player typed (normalised); word is its base form from the forms map. */
 export type Verdict =
   | { kind: "empty" }
   | { kind: "invalid"; input: string }
-  | { kind: "unknown"; word: string }
-  | { kind: "duplicate"; word: string; rank: number }
-  | { kind: "ok"; word: string; rank: number };
+  | { kind: "unknown"; input: string; word: string }
+  | { kind: "duplicate"; input: string; word: string; rank: number }
+  | { kind: "ok"; input: string; word: string; rank: number };
 
-export async function judge(
+export function judge(
   raw: string,
-  data: DayData,
+  game: GameData,
+  vocab: Vocab,
   forms: ReadonlyMap<string, string>,
-  day: DayProgress,
-): Promise<Verdict> {
+  progress: GameProgress,
+): Verdict {
   const input = normalise(raw);
   if (input === "") return { kind: "empty" };
   if (!isValidWord(input)) return { kind: "invalid", input };
   const word = toLemma(input, forms);
-  const seen = day.guesses.find((g) => g.w === word);
-  if (seen !== undefined) return { kind: "duplicate", word, rank: seen.r };
-  const rank = data.ranks.get(await wordHash(data.date, word, data.hashLen));
-  if (rank === undefined) return { kind: "unknown", word };
-  return { kind: "ok", word, rank };
+  const seen = progress.guesses.find((g) => g.w === word);
+  if (seen !== undefined) return { kind: "duplicate", input, word, rank: seen.r };
+  const rank = rankOf(word, game, vocab);
+  if (rank === null) return { kind: "unknown", input, word };
+  return { kind: "ok", input, word, rank };
 }

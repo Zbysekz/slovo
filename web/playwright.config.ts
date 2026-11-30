@@ -1,4 +1,4 @@
-// Browser tests against the production build (vite preview). The day data comes from
+// Browser tests against the production build (vite preview). The game data comes from
 // e2e/fixtures.ts through request interception, so no generator output is needed.
 import { defineConfig, devices } from "@playwright/test";
 
@@ -6,6 +6,8 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: "e2e",
+  // e2e/*.test.ts are vitest tests of the fixture builder, not browser tests.
+  testMatch: "**/*.spec.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,

@@ -9,8 +9,10 @@ MODEL    ?= fasttext
 BUNDLE   ?= out/bundle-$(MODEL)
 # Local runs use a fixed seed. The real seed is the WORD_SEED secret of the repo.
 DEV_SEED ?= local-development-seed
+# Number of word games to publish.
+COUNT    ?= 1000
 
-.PHONY: help install lint test build run generate e2e vocab bundle bundle-tar compare clean
+.PHONY: help install lint test build run generate e2e vocab bundle select bundle-tar compare clean
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -33,9 +35,9 @@ build: ## production build of the web app into web/dist
 e2e: ## browser tests against the production build (fixture data)
 	cd web && npm run e2e
 
-generate: ## day files for today and tomorrow from $(BUNDLE), into web/public/data
-	cd generator && WORD_SEED=$(DEV_SEED) uv run slovo-daily --bundle ../$(BUNDLE) \
-		--candidates data/candidates.txt --out ../web/public/data --deploy
+generate: ## data files (word games, mega word) from $(BUNDLE), into web/public/data
+	cd generator && WORD_SEED=$(DEV_SEED) uv run slovo-games --bundle ../$(BUNDLE) \
+		--words data/words.txt --hard data/hard.txt --count $(COUNT) --out ../web/public/data
 
 run: generate ## run the app locally with real data on http://localhost:5173
 	cd web && npm run dev
@@ -46,12 +48,15 @@ vocab: ## one-off: vocabulary and forms map from the Wiktionary extract
 bundle: ## one-off: bundle for MODEL=fasttext|bge|openai
 	$(GEN) slovo-embed --vocab ../out/vocab --model $(MODEL) --vec ../$(FASTTEXT) --out ../$(BUNDLE)
 
+select: ## one-off: common and hard secret words into out/select, to review into generator/data
+	$(GEN) slovo-select --bundle ../$(BUNDLE) --nouns ../out/vocab/nouns_auto.txt --out ../out/select
+
 bundle-tar: ## pack $(BUNDLE) for the GitHub release asset
 	tar -C $(BUNDLE) -czf out/bundle.tar.gz words.txt vectors.f16.npy forms.json meta.json
 
 compare: ## one-off: blind check of the fastText and BGE bundles
 	$(GEN) slovo-compare --bundle ../out/bundle-fasttext --bundle ../out/bundle-bge \
-		--candidates data/candidates.txt --out ../out/compare.md
+		--candidates data/words.txt --out ../out/compare.md
 
 clean:
 	rm -rf web/dist web/public/data generator/.mypy_cache generator/.ruff_cache generator/.pytest_cache

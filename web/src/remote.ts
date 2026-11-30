@@ -3,7 +3,8 @@
 
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import type { Database } from "./db-types";
-import { type DayProgress, parseGuesses } from "./progress";
+import { type GameStats, parseGameStats, parseRanking, type Ranking } from "./players";
+import { type GameProgress, parseGuesses } from "./progress";
 
 export interface RemoteConfig {
   url: string;
@@ -18,8 +19,8 @@ export interface Account {
   email: string | null;
 }
 
-/** Recent days are enough for stats and streaks. */
-const MAX_ROWS = 1000;
+/** Enough rows for years of play; a player who plays more loses only old rows from sync. */
+const MAX_ROWS = 5000;
 
 function toAccount(user: User): Account {
   return { id: user.id, anonymous: user.is_anonymous === true, email: user.email ?? null };
@@ -59,31 +60,63 @@ export class Remote {
     });
   }
 
-  async loadDays(): Promise<DayProgress[]> {
+  async loadGames(): Promise<GameProgress[]> {
     const { data, error } = await this.client
       .from("progress")
-      .select("game_date, guesses, solved_at")
-      .order("game_date", { ascending: false })
+      .select("game, guesses, solved_at, gave_up_at")
+      .order("updated_at", { ascending: false })
       .limit(MAX_ROWS);
     if (error) fail("Načtení postupu selhalo", error);
     return data.map((row) => ({
-      date: row.game_date,
+      game: row.game,
       guesses: parseGuesses(row.guesses),
       solvedAt: row.solved_at,
+      gaveUpAt: row.gave_up_at,
     }));
   }
 
-  async saveDay(accountId: string, day: DayProgress): Promise<void> {
+  async saveGame(accountId: string, p: GameProgress): Promise<void> {
     const { error } = await this.client.from("progress").upsert(
       {
         user_id: accountId,
-        game_date: day.date,
-        guesses: day.guesses.map((g) => ({ w: g.w, r: g.r, t: g.t })),
-        solved_at: day.solvedAt,
+        game: p.game,
+        guesses: p.guesses.map((g) => ({ w: g.w, r: g.r, t: g.t })),
+        solved_at: p.solvedAt,
+        gave_up_at: p.gaveUpAt,
       },
-      { onConflict: "user_id,game_date" },
+      { onConflict: "user_id,game" },
     );
     if (error) fail("Uložení postupu selhalo", error);
+  }
+
+  /** The player's nickname, or null when none is set. */
+  async getNickname(): Promise<string | null> {
+    const { data, error } = await this.client.from("profiles").select("nickname").maybeSingle();
+    if (error) fail("Načtení přezdívky selhalo", error);
+    return data?.nickname ?? null;
+  }
+
+  async setNickname(accountId: string, nickname: string): Promise<void> {
+    const { error } = await this.client
+      .from("profiles")
+      .upsert({ user_id: accountId, nickname }, { onConflict: "user_id" });
+    // 23505: another player has this nickname (unique index on lower(nickname)).
+    if (error?.code === "23505") throw new Error("Tuhle přezdívku už má někdo jiný. Zkus jinou.");
+    if (error) fail("Uložení přezdívky selhalo", error);
+  }
+
+  /** Totals and the top 10 of all players in one game. */
+  async gameStats(game: string): Promise<GameStats> {
+    const { data, error } = await this.client.rpc("game_stats", { p_game: game });
+    if (error) fail("Načtení statistiky hráčů selhalo", error);
+    return parseGameStats(data);
+  }
+
+  /** Players by the number of solved words. */
+  async playerRanking(): Promise<Ranking> {
+    const { data, error } = await this.client.rpc("player_ranking");
+    if (error) fail("Načtení žebříčku hráčů selhalo", error);
+    return parseRanking(data);
   }
 
   /** Turns the anonymous account into one with an e-mail. Supabase sends a link to confirm. */

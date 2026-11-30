@@ -16,7 +16,8 @@ bge = ["sentence-transformers~=5.1.0"]
 [project.scripts]
 slovo-vocab = "slovo_gen.vocab:main"
 slovo-embed = "slovo_gen.embed:main"
-slovo-daily = "slovo_gen.daily:main"
+slovo-games = "slovo_gen.publish:main"
+slovo-select = "slovo_gen.select:main"
 slovo-compare = "slovo_gen.compare:main"
 
 [build-system]

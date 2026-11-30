@@ -1,11 +1,10 @@
-"""Rules shared by every step: word normalisation, the day hash, the bundle files.
+"""Rules shared by every step: word normalisation and the bundle files.
 
 docs/DATA-FORMAT.md is the contract. The web app follows the same rules.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import unicodedata
@@ -16,11 +15,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
-    import datetime as dt
-
     from numpy.typing import NDArray
 
-HASH_LEN = 10
 VALID_WORD = re.compile(r"^[a-záčďéěíňóřšťúůýž]+$")
 
 
@@ -28,11 +24,6 @@ def normalise(raw: str) -> str | None:
     """Return the word in its lookup form, or None if it is not a valid word."""
     word = unicodedata.normalize("NFC", raw).strip().lower()
     return word if VALID_WORD.match(word) else None
-
-
-def word_hash(day: dt.date, word: str, length: int = HASH_LEN) -> str:
-    """Hash of a word for one day. The key of the day file."""
-    return hashlib.sha256(f"{day.isoformat()}|{word}".encode()).hexdigest()[:length]
 
 
 @dataclass(frozen=True)

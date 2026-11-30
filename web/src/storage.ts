@@ -1,9 +1,12 @@
-// Local cache of progress in the browser. It is always written first, so the game never
-// waits on the network.
+// Local cache of progress in the browser, one entry per game. It is always written first,
+// so the game never waits on the network.
 
-import { type DayProgress, emptyDay, parseGuesses } from "./progress";
+import { isGameId } from "./games";
+import { emptyGame, type GameProgress, parseGuesses } from "./progress";
 
-const PREFIX = "slovo:day:";
+const PREFIX = "slovo:game:";
+/** Keys of the old daily game. They are dropped on start. */
+const LEGACY_PREFIX = "slovo:day:";
 
 /** The part of the Web Storage API that the cache uses. */
 export interface KeyValueStore {
@@ -14,38 +17,52 @@ export interface KeyValueStore {
   readonly length: number;
 }
 
+function timeOrNull(v: unknown): string | null {
+  return typeof v === "string" ? v : null;
+}
+
 export class LocalCache {
   constructor(private readonly store: KeyValueStore) {}
 
-  load(date: string): DayProgress {
-    const raw = this.store.getItem(PREFIX + date);
-    if (raw === null) return emptyDay(date);
-    const data = JSON.parse(raw) as { guesses?: unknown; solvedAt?: unknown };
-    const solvedAt = typeof data.solvedAt === "string" ? data.solvedAt : null;
-    return { date, guesses: parseGuesses(data.guesses), solvedAt };
+  load(game: string): GameProgress {
+    const raw = this.store.getItem(PREFIX + game);
+    if (raw === null) return emptyGame(game);
+    const data = JSON.parse(raw) as { guesses?: unknown; solvedAt?: unknown; gaveUpAt?: unknown };
+    return {
+      game,
+      guesses: parseGuesses(data.guesses),
+      solvedAt: timeOrNull(data.solvedAt),
+      gaveUpAt: timeOrNull(data.gaveUpAt),
+    };
   }
 
-  save(day: DayProgress): void {
-    const value = JSON.stringify({ guesses: day.guesses, solvedAt: day.solvedAt });
-    this.store.setItem(PREFIX + day.date, value);
+  save(p: GameProgress): void {
+    const value = JSON.stringify({ guesses: p.guesses, solvedAt: p.solvedAt, gaveUpAt: p.gaveUpAt });
+    this.store.setItem(PREFIX + p.game, value);
   }
 
-  /** Every day in the cache, oldest first. */
-  all(): DayProgress[] {
-    return this.dates()
+  /** Every game in the cache, sorted by id. */
+  all(): GameProgress[] {
+    return this.keysWith(PREFIX)
+      .filter(isGameId)
       .sort()
-      .map((d) => this.load(d));
+      .map((id) => this.load(id));
   }
 
   clear(): void {
-    for (const d of this.dates()) this.store.removeItem(PREFIX + d);
+    for (const id of this.keysWith(PREFIX)) this.store.removeItem(PREFIX + id);
   }
 
-  private dates(): string[] {
+  /** Removes the entries of the old daily game. */
+  dropLegacy(): void {
+    for (const k of this.keysWith(LEGACY_PREFIX)) this.store.removeItem(LEGACY_PREFIX + k);
+  }
+
+  private keysWith(prefix: string): string[] {
     const out: string[] = [];
     for (let i = 0; i < this.store.length; i++) {
       const k = this.store.key(i);
-      if (k?.startsWith(PREFIX)) out.push(k.slice(PREFIX.length));
+      if (k?.startsWith(prefix)) out.push(k.slice(prefix.length));
     }
     return out;
   }

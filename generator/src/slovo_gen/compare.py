@@ -11,7 +11,7 @@ import random
 from pathlib import Path
 
 from slovo_gen.common import load_bundle
-from slovo_gen.daily import rank_all
+from slovo_gen.games import rank_all
 
 
 def main() -> None:

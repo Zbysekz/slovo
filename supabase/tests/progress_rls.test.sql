@@ -1,14 +1,14 @@
--- Row level security of public.progress. Run with: npx supabase test db
+-- Row level security and checks of public.progress. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, aud, role, email) values
   ('11111111-1111-1111-1111-111111111111', 'authenticated', 'authenticated', 'a@test.local'),
   ('22222222-2222-2222-2222-222222222222', 'authenticated', 'authenticated', 'b@test.local');
 
-insert into public.progress (user_id, game_date, guesses) values
-  ('22222222-2222-2222-2222-222222222222', '2026-12-01', '[{"w":"pes","r":1,"t":"2026-12-01T08:00:00Z"}]');
+insert into public.progress (user_id, game, guesses) values
+  ('22222222-2222-2222-2222-222222222222', 'p1', '[{"w":"pes","r":1,"t":"2026-12-01T08:00:00Z"}]');
 
 -- Act as player A.
 set local role authenticated;
@@ -17,20 +17,20 @@ select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-1111111
 select is((select count(*) from public.progress)::int, 0, 'A does not see the rows of B');
 
 select lives_ok(
-  $$ insert into public.progress (game_date, guesses) values ('2026-12-01', '[]') $$,
+  $$ insert into public.progress (game, guesses) values ('p1', '[]') $$,
   'A can insert a row; user_id defaults to A'
 );
 select is((select count(*) from public.progress)::int, 1, 'A sees its own row');
 
 select lives_ok(
-  $$ insert into public.progress (user_id, game_date, guesses)
-     values ('11111111-1111-1111-1111-111111111111', '2026-12-01', '[{"w":"vlk","r":3,"t":"x"}]')
-     on conflict (user_id, game_date) do update set guesses = excluded.guesses $$,
+  $$ insert into public.progress (user_id, game, guesses)
+     values ('11111111-1111-1111-1111-111111111111', 'p1', '[{"w":"vlk","r":3,"t":"x"}]')
+     on conflict (user_id, game) do update set guesses = excluded.guesses $$,
   'A can upsert its own row'
 );
 
 select throws_ok(
-  $$ insert into public.progress (user_id, game_date) values ('22222222-2222-2222-2222-222222222222', '2026-12-02') $$,
+  $$ insert into public.progress (user_id, game) values ('22222222-2222-2222-2222-222222222222', 'p2') $$,
   '42501', null, 'A cannot insert a row for B'
 );
 
@@ -51,8 +51,17 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ insert into public.progress (game_date, guesses) values ('2026-12-03', '{"w":"pes"}') $$,
+  $$ insert into public.progress (game, guesses) values ('p3', '{"w":"pes"}') $$,
   '23514', null, 'guesses must be a JSON array'
+);
+
+select throws_ok(
+  $$ insert into public.progress (game) values ('2026-12-01') $$,
+  '23514', null, 'a game id is p<n> or w<date>, not a bare date'
+);
+select lives_ok(
+  $$ insert into public.progress (game, gave_up_at) values ('w2026-11-30', now()) $$,
+  'A can store a mega word game it gave up'
 );
 
 -- Act as a visitor without a session.

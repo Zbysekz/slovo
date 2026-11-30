@@ -1,40 +1,66 @@
-/* slovo: warm paper in light mode, warm night in dark mode. The rank bars run from ice
-   blue to ember red, like a thermometer. */
+/* SLOVO: warm night in the dark theme (the default), warm paper in the light theme. The
+   rank bars run from ice blue to ember red, like a thermometer. */
 
 :root {
-  --bg: #f6efe6;
-  --surface: #fffaf3;
-  --text: #2b2330;
-  --muted: #6f6475;
-  --line: #e4d8c8;
-  --accent: #c2410c;
-  --accent-text: #ffffff;
-  --cold: #3b82c4;
-  --warm: #ea8a1a;
-  --hot: #d9342b;
-  --win: #1f9d55;
-  --danger: #b42318;
-  --radius: 14px;
-  --shadow: 0 1px 2px rgb(60 40 20 / 8%), 0 4px 14px rgb(60 40 20 / 6%);
-  color-scheme: light dark;
+  --bg: #19161f;
+  --bg-glow: rgb(249 115 22 / 14%);
+  --surface: #24202c;
+  --surface-2: #2e2937;
+  --text: #f3ece4;
+  --muted: #b3a9b8;
+  --line: #3a3443;
+  --accent: #f97316;
+  --accent-2: #fb923c;
+  --accent-text: #1d1a24;
+  --cold: #5ea6e6;
+  --cold-2: #2f6fa8;
+  --warm: #f5a33b;
+  --warm-2: #b8701a;
+  --hot: #f05a4f;
+  --hot-2: #c2410c;
+  --win: #34c47a;
+  --win-2: #1f8a52;
+  --info: #7cb4f0;
+  --danger: #f97066;
+  --radius: 16px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 6px 18px rgb(0 0 0 / 25%);
+  --fill-opacity: 0.38;
+  --mega: #b794f6;
+  --mega-2: #7c3aed;
+  --gold: #f6c453;
+  --gold-2: #b7791f;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1d1a24;
-    --surface: #27232f;
-    --text: #f3ece4;
-    --muted: #b3a9b8;
-    --line: #3a3443;
-    --accent: #f97316;
-    --accent-text: #1d1a24;
-    --cold: #5ea6e6;
-    --warm: #f5a33b;
-    --hot: #f05a4f;
-    --win: #34c47a;
-    --danger: #f97066;
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%);
-  }
+/* Light theme: the player chose it with the switch in the header (src/theme.ts). */
+:root[data-theme="light"] {
+  --bg: #f7f0e6;
+  --bg-glow: rgb(255 170 90 / 22%);
+  --surface: #fffaf3;
+  --surface-2: #f1e7d9;
+  --text: #2b2330;
+  --muted: #6f6475;
+  --line: #e6d9c7;
+  --accent: #c2410c;
+  --accent-2: #ea580c;
+  --accent-text: #ffffff;
+  --cold: #3b82c4;
+  --cold-2: #8cc3ee;
+  --warm: #e98a15;
+  --warm-2: #f7c35c;
+  --hot: #d9342b;
+  --hot-2: #f97316;
+  --win: #1f9d55;
+  --win-2: #5fd08f;
+  --info: #2563a8;
+  --danger: #b42318;
+  --shadow: 0 1px 2px rgb(60 40 20 / 8%), 0 6px 18px rgb(60 40 20 / 7%);
+  --fill-opacity: 0.32;
+  --mega: #6d28d9;
+  --mega-2: #a855f7;
+  --gold: #b7791f;
+  --gold-2: #f6c453;
+  color-scheme: light;
 }
 
 * {
@@ -43,46 +69,124 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 80% 40% at 50% -10%, var(--bg-glow), transparent 70%),
+    var(--bg);
   color: var(--text);
   font-family: Nunito, system-ui, sans-serif;
   font-size: 17px;
   line-height: 1.5;
 }
 
+/* Header */
+
 .top {
+  position: relative;
   max-width: 640px;
   margin: 0 auto;
-  padding: 18px 16px 6px;
+  padding: 22px 16px 8px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 14px;
+}
+
+.theme-toggle {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  background: var(--surface-2);
 }
 
 .logo {
   margin: 0;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.logo-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 12px;
+  padding: 2px 6px;
+}
+
+.logo-link:hover .logo-text {
+  filter: brightness(1.1) saturate(1.2);
+}
+
+.logo-link:focus-visible {
+  outline: 3px solid var(--warm);
+  outline-offset: 4px;
+}
+
+.logo-text {
+  letter-spacing: 0.16em;
+  margin-right: -0.16em; /* letter spacing adds space after the last letter too */
+  background: linear-gradient(90deg, var(--cold), var(--warm) 55%, var(--hot));
+  background-clip: text;
+  color: transparent;
 }
 
 .logo-mark {
+  position: relative;
   width: 14px;
-  height: 34px;
+  height: 40px;
   border-radius: 7px;
   background: linear-gradient(to top, var(--hot), var(--warm), var(--cold));
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 35%);
+}
+
+.logo-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: var(--hot);
 }
 
 .nav {
   display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
 }
+
+/* On a phone the five menu items stay on one line. */
+@media (max-width: 480px) {
+  .nav {
+    gap: 0;
+    padding: 3px;
+  }
+
+  .nav-btn {
+    padding: 5px 7px;
+    font-size: 0.85rem;
+  }
+}
+
+/* Buttons and inputs */
 
 button {
   font: inherit;
@@ -91,11 +195,19 @@ button {
   background: var(--surface);
   color: var(--text);
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 7px 16px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    transform 0.1s;
 }
 
 button:hover {
   border-color: var(--muted);
+}
+
+button:active {
+  transform: scale(0.97);
 }
 
 button:focus-visible,
@@ -104,44 +216,36 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+.nav-btn {
+  white-space: nowrap;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 6px 14px;
+}
+
+.nav-btn:hover {
+  border-color: transparent;
+  color: var(--text);
+}
+
 .nav-btn[aria-current="page"] {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
 }
 
 button.primary {
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
   color: var(--accent-text);
-  border-color: var(--accent);
-  font-weight: 700;
+  border-color: transparent;
+  font-weight: 800;
 }
 
 button.danger {
   color: var(--danger);
   border-color: var(--danger);
-}
-
-main {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 0 16px 48px;
-}
-
-.view h2 {
-  margin: 18px 0 8px;
-}
-
-.day-info {
-  color: var(--muted);
-  margin: 6px 0 12px;
-}
-
-.guess-form,
-.inline-form {
-  display: flex;
-  gap: 8px;
-  margin: 8px 0;
 }
 
 input {
@@ -155,19 +259,94 @@ input {
   color: var(--text);
 }
 
+/* Layout */
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px 56px;
+}
+
+.view h2 {
+  margin: 20px 0 10px;
+}
+
+.day-info {
+  text-align: center;
+  color: var(--muted);
+  font-weight: 700;
+  margin: 8px 0 10px;
+}
+
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.legend li {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+/* The guess form: one card with the field and the button inside. */
+
+.guess-form {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.guess-form:focus-within {
+  border-color: var(--warm);
+}
+
 .guess-form input {
-  font-size: 1.15rem;
+  border: none;
+  background: transparent;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.guess-form input:focus-visible {
+  outline: none;
+}
+
+.guess-form button {
+  padding: 8px 22px;
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
 }
 
 .message {
   min-height: 1.5em;
-  margin: 6px 4px;
-  color: var(--muted);
+  margin: 8px 6px;
+  color: var(--info);
+  font-weight: 700;
 }
 
 .message.error {
   color: var(--danger);
 }
+
+/* Guess rows */
 
 .guesses {
   list-style: none;
@@ -178,19 +357,27 @@ input {
 }
 
 .guesses.last {
-  margin-bottom: 14px;
+  margin: 4px 0 16px;
+}
+
+.guesses.last:not(:empty)::before {
+  content: "Poslední tip";
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin: 0 6px;
 }
 
 .guess {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px 6px 8px;
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
   overflow: hidden;
 }
 
@@ -198,56 +385,177 @@ input {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--w, 0%);
-  opacity: 0.28;
+  opacity: var(--fill-opacity);
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 
-.guess .word,
+.guess .icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.guess .word {
+  position: relative;
+  flex: 1;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
 .guess .rank {
   position: relative;
-  font-weight: 700;
-}
-
-.guess .rank {
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--surface);
 }
 
 .guess.latest {
-  outline: 2px solid var(--text);
+  border-width: 2px;
+  box-shadow: var(--shadow);
+  animation: pop 0.35s ease-out;
 }
 
 .band-cold .fill {
-  background: var(--cold);
+  background: linear-gradient(90deg, var(--cold-2), var(--cold));
 }
 
 .band-warm .fill {
-  background: var(--warm);
+  background: linear-gradient(90deg, var(--warm-2), var(--warm));
 }
 
 .band-hot .fill {
-  background: var(--hot);
+  background: linear-gradient(90deg, var(--hot-2), var(--hot));
 }
 
 .band-win .fill {
-  background: var(--win);
-  opacity: 0.45;
+  background: linear-gradient(90deg, var(--win-2), var(--win));
+}
+
+.guess.latest.band-cold {
+  border-color: var(--cold);
+}
+
+.guess.latest.band-warm {
+  border-color: var(--warm);
+}
+
+.guess.latest.band-hot {
+  border-color: var(--hot);
+}
+
+.guess.latest.band-win {
+  border-color: var(--win);
+}
+
+@keyframes pop {
+  from {
+    transform: translateY(-6px) scale(0.98);
+    opacity: 0;
+  }
+
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guess.latest {
+    animation: none;
+  }
+
+  button {
+    transition: none;
+  }
 }
 
 .guess-count {
   color: var(--muted);
-  margin: 4px 4px 8px;
+  font-weight: 700;
+  margin: 4px 6px 8px;
 }
 
-.win {
-  margin: 12px 0 16px;
-  padding: 16px 18px;
+/* Board head and the finished box */
+
+.board-head {
+  text-align: center;
+  margin: 10px 0 6px;
+}
+
+.board-title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+
+.board-info {
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.done {
+  margin: 14px 0 18px;
+  padding: 18px 20px;
   border-radius: var(--radius);
-  background: var(--surface);
+  text-align: center;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--win), var(--warm), var(--hot)) border-box;
+  border: 3px solid transparent;
   box-shadow: var(--shadow);
-  border-left: 6px solid var(--win);
 }
 
-.win h2 {
-  margin-top: 0;
+.done.gave-up {
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--cold), var(--muted)) border-box;
+}
+
+.done-title {
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+}
+
+.done:not(.gave-up) .done-title::before {
+  content: "🎯 ";
+}
+
+.done.gave-up .done-title::before {
+  content: "🏳️ ";
+}
+
+.others {
+  margin: 8px auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 700;
+  width: fit-content;
+}
+
+.done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+button.next {
+  font-weight: 800;
+  border-color: var(--text);
 }
 
 .share-msg {
@@ -256,10 +564,204 @@ input {
   margin: 6px 0 0;
 }
 
-.yesterday {
-  margin-top: 24px;
+.board-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+button.giveup {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.giveup:hover {
+  color: var(--danger);
+  border-color: transparent;
+}
+
+/* The weekly mega word: purple and gold instead of the warm accent. */
+
+.nav-btn.nav-mega {
+  color: var(--mega);
+}
+
+.nav-btn.nav-mega[aria-current="page"] {
+  background: linear-gradient(135deg, var(--mega-2), var(--mega));
+  color: #ffffff;
+}
+
+.mega-banner {
+  margin: 12px 0 4px;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  text-align: center;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 85% 20%, rgb(246 196 83 / 55%), transparent 45%),
+    linear-gradient(135deg, #4c1d95, #7c3aed);
+  box-shadow: var(--shadow);
+}
+
+.mega-kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f6c453;
+}
+
+.mega-lead {
+  margin: 2px 0 0;
+  font-weight: 700;
+}
+
+.board-week .board-title {
+  background: linear-gradient(90deg, var(--mega), var(--gold));
+  background-clip: text;
+  color: transparent;
+}
+
+.board-week .guess-form:focus-within {
+  border-color: var(--mega-2);
+}
+
+.board-week button.primary {
+  background: linear-gradient(135deg, var(--mega-2), var(--mega));
+  color: #ffffff;
+}
+
+.board-week .done {
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--mega), var(--gold-2)) border-box;
+}
+
+.week-stats {
+  margin-top: 28px;
+}
+
+.last-week {
+  margin-top: 18px;
+  text-align: center;
   color: var(--muted);
 }
+
+/* Leaderboards and the guess histogram */
+
+.players-state,
+.players-me,
+.hint {
+  color: var(--muted);
+}
+
+.players-me {
+  font-weight: 700;
+  margin: 10px 4px;
+}
+
+.top-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.top-row.me {
+  border: 2px solid var(--gold);
+  background:
+    linear-gradient(90deg, rgb(246 196 83 / 22%), transparent 70%),
+    var(--surface);
+}
+
+.top-place {
+  width: 2.2em;
+  text-align: center;
+  font-weight: 900;
+}
+
+.top-name {
+  flex: 1;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.top-value {
+  color: var(--muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-empty {
+  color: var(--muted);
+}
+
+.buckets {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.bucket {
+  display: grid;
+  grid-template-columns: 4.5em 1fr 2.5em;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.bucket-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: right;
+}
+
+.bucket-bar {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.bucket-fill {
+  display: block;
+  height: 100%;
+  width: var(--w, 0%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mega-2), var(--gold-2));
+}
+
+.bucket-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.stats.compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stats.compact dd {
+  font-size: 1.4rem;
+}
+
+/* Statistics */
 
 .stats {
   display: grid;
@@ -269,6 +771,7 @@ input {
 
 .stats div {
   background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 12px 14px;
@@ -282,8 +785,10 @@ input {
 .stats dd {
   margin: 0;
   font-size: 1.8rem;
-  font-weight: 800;
+  font-weight: 900;
 }
+
+/* Text pages */
 
 .prose p,
 .prose li {

@@ -1,10 +1,11 @@
-"""Build the vocabulary, the forms map and the list of secret-word candidates.
+"""Build the vocabulary, the forms map and the list of nouns that can be secret words.
 
 Input: the Czech Wiktionary extract from kaikki.org (JSON Lines, gzip).
 Output (in --out):
   vocab.tsv            lemma, frequency score, word classes; most frequent first
   forms.json           inflected form -> lemma (see docs/DATA-FORMAT.md)
-  candidates_auto.txt  common nouns, for a person to review into data/candidates.txt
+  nouns_auto.txt       plain nouns, most frequent first; slovo-select picks the secret
+                       words from them
 
 This step runs once, on a developer machine. CI does not run it.
 """
@@ -89,8 +90,9 @@ class Lemma:
     classes: set[str] = field(default_factory=set)
     forms: set[str] = field(default_factory=set)
     good_secret: bool = False
-    # Set when the same spelling is also a function word or an inflected form of another
-    # word ("jak" is also "how", "dne" is also a form of "den"). Such a word is a bad secret.
+    # Set when the same spelling is also a function word, a proper name or an inflected
+    # form of another word ("jak" is also "how", "Štěpán" is a name, "dne" is a form of
+    # "den"). Such a word is a bad secret.
     ambiguous: bool = False
 
 
@@ -129,7 +131,8 @@ def read_lemmas(kaikki_path: Path) -> dict[str, Lemma]:
             entry = json.loads(line)
             pos = entry.get("pos")
             if pos not in WORD_CLASSES or not is_lemma_entry(entry):
-                other_uses.add(str(entry.get("word", "")))
+                # A proper name ("Štěpán") makes the common noun ("štěpán") a bad secret.
+                other_uses.add(str(entry.get("word", "")).lower() if pos == "name" else str(entry.get("word", "")))
                 continue
             word = normalise(str(entry.get("word", "")))
             if word is None or word != str(entry.get("word", "")).strip():
@@ -184,7 +187,7 @@ def main() -> None:
     parser.add_argument("--kaikki", type=Path, required=True, help="kaikki.org-dictionary-Czech.jsonl.gz")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--size", type=int, default=40000, help="number of words in the vocabulary")
-    parser.add_argument("--candidates", type=int, default=3000, help="number of secret-word candidates")
+    parser.add_argument("--nouns", type=int, default=8000, help="number of nouns to keep as possible secret words")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
@@ -209,9 +212,9 @@ def main() -> None:
         if lm.good_secret and not lm.ambiguous and lm.classes == {"noun"} and 3 <= len(lm.word) <= 12  # noqa: PLR2004
     ]
     nouns.sort(key=lambda lm: -scores[lm.word][1])
-    candidates = [lm.word for lm in nouns[: args.candidates]]
-    (out / "candidates_auto.txt").write_text("\n".join(candidates) + "\n", encoding="utf-8")
-    log.info("secret-word candidates: %d", len(candidates))
+    kept = [lm.word for lm in nouns[: args.nouns]]
+    (out / "nouns_auto.txt").write_text("\n".join(kept) + "\n", encoding="utf-8")
+    log.info("possible secret words: %d nouns", len(kept))
 
 
 if __name__ == "__main__":

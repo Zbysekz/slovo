@@ -12,6 +12,22 @@ export function bandOf(rank: number): Band {
   return "cold";
 }
 
+/** The icon of a band. The bars and the share text use the same icons. */
+export const BAND_ICON: Readonly<Record<Band, string>> = {
+  win: "🎯",
+  hot: "🔥",
+  warm: "🌡️",
+  cold: "🧊",
+};
+
+/** A short word for a band, for screen readers. */
+export const BAND_LABEL: Readonly<Record<Band, string>> = {
+  win: "uhodnuto",
+  hot: "hoří",
+  warm: "teplo",
+  cold: "zima",
+};
+
 /** Bar width in percent. Log scale, so the top ranks spread out. */
 export function barPercent(rank: number, size: number): number {
   if (rank <= 1) return 100;

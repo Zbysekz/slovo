@@ -1,30 +1,48 @@
-// Player progress for one game day, and the merge of two copies of it.
+// Player progress in one game, and the merge of two copies of it (docs/DATA-FORMAT.md).
 
 export interface Guess {
-  /** The lemma, after normalisation and the forms map. */
+  /** The base word, after normalisation and the forms map. */
   w: string;
-  /** Its rank on that day. */
+  /** Its rank in this game. */
   r: number;
   /** Time of the guess, ISO 8601 UTC. */
   t: string;
 }
 
-export interface DayProgress {
-  date: string;
+export interface GameProgress {
+  /** Game id: "p<n>" or "w<monday>". */
+  game: string;
   guesses: Guess[];
   /** ISO time of the winning guess, or null. */
   solvedAt: string | null;
+  /** ISO time when the player gave up, or null. */
+  gaveUpAt: string | null;
 }
 
-export function emptyDay(date: string): DayProgress {
-  return { date, guesses: [], solvedAt: null };
+export function emptyGame(game: string): GameProgress {
+  return { game, guesses: [], solvedAt: null, gaveUpAt: null };
 }
 
-/** Adds a guess. A second guess of the same word changes nothing. */
-export function addGuess(day: DayProgress, guess: Guess): DayProgress {
-  if (day.guesses.some((g) => g.w === guess.w)) return day;
-  const solvedAt = day.solvedAt ?? (guess.r === 1 ? guess.t : null);
-  return { date: day.date, guesses: [...day.guesses, guess], solvedAt };
+/** A game is finished when it is solved or given up. */
+export function isFinished(p: GameProgress): boolean {
+  return p.solvedAt !== null || p.gaveUpAt !== null;
+}
+
+/** Number of guesses up to and with the winning one, or all guesses if not solved. */
+export function guessesToWin(p: GameProgress): number {
+  const i = p.guesses.findIndex((g) => g.r === 1);
+  return i < 0 ? p.guesses.length : i + 1;
+}
+
+/** Adds a guess. A repeated word, or any guess in a finished game, changes nothing. */
+export function addGuess(p: GameProgress, guess: Guess): GameProgress {
+  if (isFinished(p) || p.guesses.some((g) => g.w === guess.w)) return p;
+  return { ...p, guesses: [...p.guesses, guess], solvedAt: guess.r === 1 ? guess.t : null };
+}
+
+/** Marks the game as given up. A finished game stays as it is. */
+export function giveUp(p: GameProgress, at: string): GameProgress {
+  return isFinished(p) ? p : { ...p, gaveUpAt: at };
 }
 
 function earlier(a: string | null, b: string | null): string | null {
@@ -34,22 +52,27 @@ function earlier(a: string | null, b: string | null): string | null {
 }
 
 /**
- * Merges two copies of the same day: the union of guesses by word, the earliest time of
- * each, and solved if either copy is solved.
+ * Merges two copies of the same game: the union of guesses by word with the earliest
+ * time of each; solvedAt and gaveUpAt are each the earliest of the two copies.
  */
-export function mergeDay(a: DayProgress, b: DayProgress): DayProgress {
+export function mergeGame(a: GameProgress, b: GameProgress): GameProgress {
   const byWord = new Map<string, Guess>();
   for (const g of [...a.guesses, ...b.guesses]) {
     const seen = byWord.get(g.w);
     if (seen === undefined || g.t < seen.t) byWord.set(g.w, g);
   }
   const guesses = [...byWord.values()].sort((x, y) => (x.t < y.t ? -1 : x.t > y.t ? 1 : 0));
-  return { date: a.date, guesses, solvedAt: earlier(a.solvedAt, b.solvedAt) };
+  return {
+    game: a.game,
+    guesses,
+    solvedAt: earlier(a.solvedAt, b.solvedAt),
+    gaveUpAt: earlier(a.gaveUpAt, b.gaveUpAt),
+  };
 }
 
-/** True when two copies hold the same guesses and the same solved time. */
-export function sameDay(a: DayProgress, b: DayProgress): boolean {
-  if (a.solvedAt !== b.solvedAt || a.guesses.length !== b.guesses.length) return false;
+/** True when two copies hold the same guesses and the same times. */
+export function sameGame(a: GameProgress, b: GameProgress): boolean {
+  if (a.solvedAt !== b.solvedAt || a.gaveUpAt !== b.gaveUpAt || a.guesses.length !== b.guesses.length) return false;
   return a.guesses.every((g, i) => {
     const h = b.guesses[i];
     return h?.w === g.w && h.r === g.r && h.t === g.t;
@@ -57,25 +80,28 @@ export function sameDay(a: DayProgress, b: DayProgress): boolean {
 }
 
 export interface Reconciled {
-  /** Every day, merged. Write these to the local cache. */
-  merged: DayProgress[];
-  /** The days the server does not have in this form. Send these up. */
-  toPush: DayProgress[];
+  /** Every game, merged. Write these to the local cache. */
+  merged: GameProgress[];
+  /** The games the server does not have in this form. Send these up. */
+  toPush: GameProgress[];
 }
 
-/** Merges the local cache with the rows from the server, day by day. */
-export function reconcile(local: readonly DayProgress[], remote: readonly DayProgress[]): Reconciled {
-  const remoteByDate = new Map(remote.map((d) => [d.date, d]));
-  const localByDate = new Map(local.map((d) => [d.date, d]));
-  const dates = [...new Set([...localByDate.keys(), ...remoteByDate.keys()])].sort();
-  const merged: DayProgress[] = [];
-  const toPush: DayProgress[] = [];
-  for (const date of dates) {
-    const l = localByDate.get(date) ?? emptyDay(date);
-    const r = remoteByDate.get(date);
-    const m = mergeDay(l, r ?? emptyDay(date));
+function hasContent(p: GameProgress): boolean {
+  return p.guesses.length > 0 || isFinished(p);
+}
+
+/** Merges the local cache with the rows from the server, game by game. */
+export function reconcile(local: readonly GameProgress[], remote: readonly GameProgress[]): Reconciled {
+  const remoteById = new Map(remote.map((p) => [p.game, p]));
+  const localById = new Map(local.map((p) => [p.game, p]));
+  const ids = [...new Set([...localById.keys(), ...remoteById.keys()])].sort();
+  const merged: GameProgress[] = [];
+  const toPush: GameProgress[] = [];
+  for (const id of ids) {
+    const r = remoteById.get(id);
+    const m = mergeGame(localById.get(id) ?? emptyGame(id), r ?? emptyGame(id));
     merged.push(m);
-    if (m.guesses.length > 0 && (r === undefined || !sameDay(m, r))) toPush.push(m);
+    if (hasContent(m) && (r === undefined || !sameGame(m, r))) toPush.push(m);
   }
   return { merged, toPush };
 }
@@ -86,7 +112,7 @@ function isGuess(v: unknown): v is Guess {
   return typeof g.w === "string" && typeof g.r === "number" && typeof g.t === "string";
 }
 
-/** Checks data from storage or the network. Throws when it does not fit. */
+/** Checks guesses from storage or the network. Throws when they do not fit. */
 export function parseGuesses(v: unknown): Guess[] {
   if (!Array.isArray(v) || !v.every(isGuess)) {
     throw new Error("Neplatný formát uložených pokusů.");

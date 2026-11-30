@@ -15,8 +15,9 @@ curl -L -o ../slovo-cache/fasttext/cc.cs.300.vec.gz \
   https://dl.fbaipublicfiles.com/fasttext/vectors-crawl/cc.cs.300.vec.gz   # 1.2 GB
 
 cd generator && uv sync --extra vocab && cd ..
-make vocab                          # out/vocab: vocab.tsv, forms.json, candidates_auto.txt
+make vocab                          # out/vocab: vocab.tsv, forms.json, nouns_auto.txt
 make bundle MODEL=fasttext          # out/bundle-fasttext
+make select                         # out/select: words_auto.txt, hard_auto.txt
 ```
 
 Other models, for comparison:
@@ -38,12 +39,18 @@ gh release create bundle-v1 out/bundle.tar.gz --title "Word bundle v1" --notes "
 A new bundle gets a new tag (`bundle-v2`), and `BUNDLE_TAG` in `deploy.yml` changes in the
 same commit. The cache key is the tag, so CI downloads the new bundle once.
 
-### Secret-word candidates
+### Secret words
 
-`make vocab` writes `out/vocab/candidates_auto.txt`. Review it by hand, remove bad words,
-and save it as `generator/data/candidates.txt`. When you add or remove a candidate, the
-words of all days change (the shuffle is over the whole list), and so do past answers.
-Change the list only before launch, or accept that the order changes.
+`make select` writes two lists to `out/select/`:
+
+- `words_auto.txt`: common nouns for the numbered words;
+- `hard_auto.txt`: hard nouns for the weekly mega words, hardest first.
+
+Review them by hand, remove bad words, and save them as `generator/data/words.txt` and
+`generator/data/hard.txt`. A word in both lists is used only as a mega word. When you add
+or remove a word, the word of every numbered game (and every week) changes, because the
+shuffle is over the whole list. Fix the lists before launch, or accept that the order
+changes for players who are part way through.
 
 ## GitHub set-up (one-off)
 
@@ -90,5 +97,6 @@ npx supabase stop
 `.github/workflows/deploy.yml`:
 
 - `check` (every push and pull request): lint, unit tests, browser tests.
-- `deploy` (push to `main`, every night at 23:05 UTC, by hand): day files, build, GitHub Pages.
+- `deploy` (push to `main`, every night at 23:05 UTC, by hand): game files, build, GitHub Pages.
+  The run on the night from Sunday to Monday brings the new mega word.
 - `migrate` (push to `main` or a run by hand, before `deploy`): `supabase db push`, skipped until `SUPABASE_PROJECT_REF` is set.

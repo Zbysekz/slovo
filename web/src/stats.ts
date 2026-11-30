@@ -1,52 +1,61 @@
-// Statistics over all saved days.
+// The player's own statistics over all saved games.
 
-import { addDays } from "./day";
-import type { DayProgress } from "./progress";
+import { kindOf, weekMonday } from "./games";
+import { type GameProgress, guessesToWin } from "./progress";
+import { addDays } from "./week";
 
 export interface Stats {
-  played: number;
-  solved: number;
-  currentStreak: number;
-  bestStreak: number;
-  /** Average number of guesses in solved games, or null with no solved game. */
+  wordsSolved: number;
+  wordsGivenUp: number;
+  /** Average number of guesses in solved words, or null with none solved. */
   averageGuesses: number | null;
+  megaSolved: number;
+  /** Weeks in a row with the mega word solved, up to this week (or last week). */
+  weekStreak: number;
+  bestWeekStreak: number;
 }
 
-function guessesToWin(day: DayProgress): number {
-  const i = day.guesses.findIndex((g) => g.r === 1);
-  return i < 0 ? day.guesses.length : i + 1;
+function solvedWeeks(games: readonly GameProgress[]): Set<string> {
+  const out = new Set<string>();
+  for (const g of games) {
+    const monday = weekMonday(g.game);
+    if (monday !== null && g.solvedAt !== null) out.add(monday);
+  }
+  return out;
 }
 
-/**
- * A streak is a run of solved days with no gap. The current streak ends today, or
- * yesterday when today is not solved yet.
- */
-export function computeStats(days: readonly DayProgress[], today: string): Stats {
-  const played = days.filter((d) => d.guesses.length > 0);
-  const solvedDays = played.filter((d) => d.solvedAt !== null);
-  const solvedSet = new Set(solvedDays.map((d) => d.date));
+/** currentWeek is the Monday of the running mega word. */
+export function computeStats(games: readonly GameProgress[], currentWeek: string): Stats {
+  const words = games.filter((g) => kindOf(g.game) === "word");
+  const solved = words.filter((g) => g.solvedAt !== null);
+  const total = solved.reduce((sum, g) => sum + guessesToWin(g), 0);
+  const weeks = solvedWeeks(games);
 
   let best = 0;
-  for (const d of solvedSet) {
-    if (solvedSet.has(addDays(d, -1))) continue;
+  for (const w of weeks) {
+    if (weeks.has(addDays(w, -7))) continue;
     let len = 1;
-    while (solvedSet.has(addDays(d, len))) len++;
+    while (weeks.has(addDays(w, 7 * len))) len++;
     best = Math.max(best, len);
   }
-
-  let cursor = solvedSet.has(today) ? today : addDays(today, -1);
-  let current = 0;
-  while (solvedSet.has(cursor)) {
-    current++;
-    cursor = addDays(cursor, -1);
+  let cursor = weeks.has(currentWeek) ? currentWeek : addDays(currentWeek, -7);
+  let streak = 0;
+  while (weeks.has(cursor)) {
+    streak++;
+    cursor = addDays(cursor, -7);
   }
 
-  const total = solvedDays.reduce((sum, d) => sum + guessesToWin(d), 0);
   return {
-    played: played.length,
-    solved: solvedDays.length,
-    currentStreak: current,
-    bestStreak: best,
-    averageGuesses: solvedDays.length === 0 ? null : total / solvedDays.length,
+    wordsSolved: solved.length,
+    wordsGivenUp: words.filter((g) => g.solvedAt === null && g.gaveUpAt !== null).length,
+    averageGuesses: solved.length === 0 ? null : total / solved.length,
+    megaSolved: weeks.size,
+    weekStreak: streak,
+    bestWeekStreak: best,
   };
+}
+
+/** The ids of finished games, for picking the next word. */
+export function finishedIds(games: readonly GameProgress[]): Set<string> {
+  return new Set(games.filter((g) => g.solvedAt !== null || g.gaveUpAt !== null).map((g) => g.game));
 }
