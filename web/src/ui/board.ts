@@ -73,7 +73,7 @@ export class Board {
     this.game = null;
     this.latest = null;
     this.part("title", HTMLHeadingElement).textContent = title;
-    this.part("info", HTMLParagraphElement).textContent = info;
+    this.setInfo(info);
     this.part("input", HTMLInputElement).disabled = true;
     this.setMessage("", false);
     this.render(null);
@@ -98,8 +98,11 @@ export class Board {
     return this.game?.id ?? null;
   }
 
+  /** The line under the heading; an empty text hides it. */
   setInfo(text: string): void {
-    this.part("info", HTMLParagraphElement).textContent = text;
+    const info = this.part("info", HTMLParagraphElement);
+    info.textContent = text;
+    info.hidden = text === "";
   }
 
   /** A line about the other players in the finished box; null hides it. */

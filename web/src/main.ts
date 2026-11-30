@@ -94,7 +94,7 @@ async function openNextWord(): Promise<void> {
   }
   wordBoard.showEmpty(`Slovo č. ${String(n)}`, "Načítám…");
   const game = await source.game(wordId(n), vocab);
-  wordBoard.open(game, `Slovo č. ${String(n)}`, "Uhodni slovo podle významu. Slov můžeš hrát, kolik chceš.");
+  wordBoard.open(game, `Slovo č. ${String(n)}`, "");
 }
 
 function weekInfo(): string {
