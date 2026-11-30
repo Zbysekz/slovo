@@ -103,6 +103,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web/dist
+      # A large artifact (about 60 MB with 1000 games) takes a few seconds to appear in the
+      # artifact list, and deploy-pages looks only once. Wait until GitHub lists it.
+      - name: Wait until GitHub lists the Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 24); do
+            count=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=github-pages" --jq '.total_count')
+            if [ "$count" -gt 0 ]; then sleep 5; exit 0; fi
+            sleep 5
+          done
+          echo "The Pages artifact did not appear in 2 minutes." >&2
+          exit 1
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
