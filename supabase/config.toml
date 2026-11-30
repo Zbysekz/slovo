@@ -20,7 +20,7 @@ enabled = false
 [studio]
 enabled = false
 
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324
 
@@ -54,7 +54,7 @@ anonymous_users = 30
 email_sent = 2
 
 [auth.email]
-enable_signup = true
+enabled = true
 double_confirm_changes = true
 enable_confirmations = false
 
