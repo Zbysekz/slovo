@@ -22,7 +22,7 @@ export function gameTitle(id: string): string {
 export function shareText(p: GameProgress, url: string): string {
   const n = guessesToWin(p);
   const played = p.guesses.slice(0, n);
-  const count = { hot: 0, warm: 0, cold: 0 };
+  const count = { hot: 0, near: 0, warm: 0, cold: 0 };
   for (const g of played) {
     const band = bandOf(g.r);
     if (band !== "win") count[band]++;
@@ -30,6 +30,7 @@ export function shareText(p: GameProgress, url: string): string {
   const result = p.solvedAt === null ? `zatím ${attempts(n)}` : `uhodnuto na ${attempts(n)}`;
   const bands = [
     `${BAND_ICON.hot} ${String(count.hot)}`,
+    `${BAND_ICON.near} ${String(count.near)}`,
     `${BAND_ICON.warm} ${String(count.warm)}`,
     `${BAND_ICON.cold} ${String(count.cold)}`,
   ].join("  ");

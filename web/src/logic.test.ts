@@ -128,8 +128,12 @@ describe("week in Prague", () => {
 describe("bands", () => {
   it("puts ranks into bands", () => {
     expect(bandOf(1)).toBe("win");
-    expect(bandOf(300)).toBe("hot");
+    expect(bandOf(2)).toBe("hot");
+    expect(bandOf(30)).toBe("hot");
+    expect(bandOf(31)).toBe("near");
+    expect(bandOf(300)).toBe("near");
     expect(bandOf(301)).toBe("warm");
+    expect(bandOf(1500)).toBe("warm");
     expect(bandOf(1501)).toBe("cold");
   });
 

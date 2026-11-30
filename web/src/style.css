@@ -14,8 +14,10 @@
   --accent-text: #1d1a24;
   --cold: #5ea6e6;
   --cold-2: #2f6fa8;
-  --warm: #f5a33b;
-  --warm-2: #b8701a;
+  --warm: #f2c94c;
+  --warm-2: #9a7413;
+  --near: #fb8c3c;
+  --near-2: #b45309;
   --hot: #f05a4f;
   --hot-2: #c2410c;
   --win: #34c47a;
@@ -46,8 +48,10 @@
   --accent-text: #ffffff;
   --cold: #3b82c4;
   --cold-2: #8cc3ee;
-  --warm: #e98a15;
-  --warm-2: #f7c35c;
+  --warm: #d4a00c;
+  --warm-2: #f7df86;
+  --near: #ea6a0c;
+  --near-2: #fdba74;
   --hot: #d9342b;
   --hot-2: #f97316;
   --win: #1f9d55;
@@ -413,6 +417,10 @@ main {
   background: linear-gradient(90deg, var(--warm-2), var(--warm));
 }
 
+.band-near .fill {
+  background: linear-gradient(90deg, var(--near-2), var(--near));
+}
+
 .band-hot .fill {
   background: linear-gradient(90deg, var(--hot-2), var(--hot));
 }
@@ -427,6 +435,10 @@ main {
 
 .guess.latest.band-warm {
   border-color: var(--warm);
+}
+
+.guess.latest.band-near {
+  border-color: var(--near);
 }
 
 .guess.latest.band-hot {

@@ -161,11 +161,15 @@ describe("computeStats", () => {
 
 describe("shareText", () => {
   it("counts bands and never shows the word", () => {
-    const p = game("p12", [["auto", 4000, "a"], ["vlk", 900, "b"], ["kočka", 2, "c"], ["pes", 1, "d"]], "d");
+    const p = game(
+      "p12",
+      [["auto", 4000, "a"], ["vlk", 900, "b"], ["koza", 120, "c"], ["kočka", 2, "d"], ["pes", 1, "e"]],
+      "e",
+    );
     const text = shareText(p, "https://slovo.zz-doupe.com/");
     expect(text).toContain("SLOVO č. 12");
-    expect(text).toContain("uhodnuto na 4 pokusy");
-    expect(text).toContain("🔥 1  🌡️ 1  🧊 1");
+    expect(text).toContain("uhodnuto na 5 pokusů");
+    expect(text).toContain("🔥 1  ♨️ 1  🌡️ 1  🧊 1");
     expect(text).not.toContain("pes");
     expect(text.endsWith("\nhttps://slovo.zz-doupe.com/#12")).toBe(true);
     expect(gameTitle("w2026-11-30")).toBe("SLOVO Megaslovo týdne 30. 11.");
