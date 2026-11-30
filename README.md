@@ -12,8 +12,7 @@ Sunday at midnight, with its own leaderboard.
 
 - Czech vocabulary of about 28,000 base words. Inflected forms count too ("psa" is "pes").
 - Free, no ads, no tracking. You can play without an account.
-- Progress is saved. It follows you to other devices once you link Google or an e-mail
-  address.
+- Progress is saved. It follows you to other devices once you link an e-mail address.
 - Statistics of all players: how others did on a word, the mega word leaderboard, and a
   ranking by solved words. Players appear under a nickname, never their e-mail.
 - Own statistics, and a result to share without spoilers.

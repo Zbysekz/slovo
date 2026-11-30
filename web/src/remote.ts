@@ -9,7 +9,7 @@ import { type GameProgress, parseGuesses } from "./progress";
 export interface RemoteConfig {
   url: string;
   publishableKey: string;
-  /** Where e-mail links and Google send the player back to. */
+  /** Where e-mail links send the player back to. */
   redirectTo: string;
 }
 
@@ -125,15 +125,6 @@ export class Remote {
     if (error) fail("Připojení e-mailu selhalo", error);
   }
 
-  /** Links a Google identity to the current account. The page goes to Google and back. */
-  async linkGoogle(): Promise<void> {
-    const { error } = await this.client.auth.linkIdentity({
-      provider: "google",
-      options: { redirectTo: this.cfg.redirectTo },
-    });
-    if (error) fail("Připojení účtu Google selhalo", error);
-  }
-
   /** Sends a sign-in link for an existing account. */
   async signInEmail(email: string): Promise<void> {
     const { error } = await this.client.auth.signInWithOtp({
@@ -141,14 +132,6 @@ export class Remote {
       options: { shouldCreateUser: false, emailRedirectTo: this.cfg.redirectTo },
     });
     if (error) fail("Odeslání přihlašovacího odkazu selhalo", error);
-  }
-
-  async signInGoogle(): Promise<void> {
-    const { error } = await this.client.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: this.cfg.redirectTo },
-    });
-    if (error) fail("Přihlášení přes Google selhalo", error);
   }
 
   async signOut(): Promise<void> {

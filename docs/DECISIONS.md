@@ -50,8 +50,9 @@ to carry the company identity do not apply.
 - **CSP** is a `<meta>` tag that only the production build adds (`web/build/csp.ts`); the dev
   server injects styles and would break it. It allows the Supabase URL and, if set,
   Cloudflare Turnstile.
-- **Accounts:** every player starts as an anonymous Supabase user. Linking Google needs
-  "manual identity linking" turned on in Supabase. Signing in on another device merges that
+- **Accounts:** every player starts as an anonymous Supabase user and may link an e-mail
+  address (magic link). There is no Google or other social login: e-mail is enough, and it
+  needs no OAuth client to keep. Signing in on another device merges that
   device's local guesses into the account; the old anonymous user stays unused in the
   database. Signing out clears the local cache. Players may set a nickname; other players
   see only the nickname.
@@ -61,7 +62,7 @@ to carry the company identity do not apply.
 | Rule | Why it does not apply |
 |---|---|
 | `WS-UI-01`…`WS-UI-04` | Not a Spacemanic product: own look, no company brand or logo. |
-| `WS-ID-01`…`WS-ID-04` | No company login. Players sign in anonymously to Supabase and may link Google or an e-mail address. |
+| `WS-ID-01`…`WS-ID-04` | No company login. Players sign in anonymously to Supabase and may link an e-mail address. |
 | `WS-HDR-01`, `WS-HDR-02`, `WS-HDR-07` | GitHub Pages cannot set response headers. The CSP is a `<meta>` tag in the built `index.html`; `frame-ancestors` and HSTS cannot be set that way (GitHub Pages sends HSTS for its own HTTPS). |
 | `WS-WK-01` | No `security.txt` with the company contact: not a company service. |
 | `WS-WK-02` | `robots.txt` allows indexing: a public game wants players. |

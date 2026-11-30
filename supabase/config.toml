@@ -43,10 +43,9 @@ additional_redirect_urls = ["http://localhost:5173", "http://127.0.0.1:5173", "h
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true
-# Players start without a form; they can link an e-mail or Google later.
+# Players start without a form; they can link an e-mail later.
 enable_anonymous_sign_ins = true
-# Needed by linkIdentity() (link Google to an anonymous account).
-enable_manual_linking = true
+enable_manual_linking = false
 
 [auth.rate_limit]
 # Anonymous sign-ins per hour per IP address.
@@ -63,9 +62,3 @@ enable_confirmations = false
 # enabled = true
 # provider = "turnstile"
 # secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
-
-[auth.external.google]
-enabled = false
-client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
-secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
-skip_nonce_check = false

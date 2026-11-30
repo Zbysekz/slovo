@@ -1,4 +1,4 @@
-// The account view: nickname, link an e-mail or Google, sign in elsewhere, sign out,
+// The account view: nickname, link an e-mail, sign in elsewhere, sign out,
 // delete data.
 
 import { checkNickname } from "../players";
@@ -10,9 +10,7 @@ export interface AccountActions {
   getNickname(): Promise<string | null>;
   setNickname(nickname: string): Promise<void>;
   linkEmail(email: string): Promise<void>;
-  linkGoogle(): Promise<void>;
   signInEmail(email: string): Promise<void>;
-  signInGoogle(): Promise<void>;
   signOut(): Promise<void>;
   deleteData(): Promise<void>;
 }
@@ -86,12 +84,6 @@ export function setupAccount(actions: AccountActions): void {
     (e) => actions.signInEmail(e),
     "Poslali jsme ti přihlašovací odkaz. Otevři ho v tomto prohlížeči.",
   );
-  byId("link-google", HTMLButtonElement).addEventListener("click", () => {
-    run(() => actions.linkGoogle());
-  });
-  byId("signin-google", HTMLButtonElement).addEventListener("click", () => {
-    run(() => actions.signInGoogle());
-  });
   byId("signout", HTMLButtonElement).addEventListener("click", () => {
     run(() => actions.signOut());
   });

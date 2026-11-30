@@ -101,18 +101,9 @@ export class Online implements AccountActions {
     return this.remote.linkEmail(email);
   }
 
-  linkGoogle(): Promise<void> {
-    return this.remote.linkGoogle();
-  }
-
   async signInEmail(email: string): Promise<void> {
     await this.queue.flush();
     await this.remote.signInEmail(email);
-  }
-
-  async signInGoogle(): Promise<void> {
-    await this.queue.flush();
-    await this.remote.signInGoogle();
   }
 
   signOut(): Promise<void> {

@@ -69,8 +69,8 @@ changes for players who are part way through.
 ## Supabase set-up (one-off)
 
 1. Create a free project at supabase.com, region **Central EU (Frankfurt)**.
-2. Authentication → Sign In / Providers: turn on **Anonymous sign-ins**, **Email**
-   (magic link) and **Google** (needs an OAuth client from Google Cloud Console).
+2. Authentication → Sign In / Providers: turn on **Anonymous sign-ins** and **Email**
+   (magic link). No other provider is used.
 3. Authentication → URL Configuration: Site URL `https://slovo.zz-doupe.com`, redirect URLs
    `https://slovo.zz-doupe.com/**` and `http://localhost:5173/**`.
 4. Optional: Authentication → Attack Protection → captcha with Cloudflare Turnstile. Put the
