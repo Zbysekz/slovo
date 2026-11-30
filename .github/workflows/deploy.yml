@@ -1,0 +1,139 @@
+name: Check and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Just after midnight in Prague: 00:05 in winter, 01:05 in summer.
+    - cron: "5 23 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # GitHub release that holds the word bundle (see BUILDING.md).
+  BUNDLE_TAG: bundle-v1
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: make install
+      - name: Lint and type-check
+        run: make lint
+      - name: Unit tests
+        run: make test
+      - name: Browser tests
+        run: |
+          cd web && npx playwright install --with-deps chromium
+          cd .. && make e2e
+
+  deploy:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: write # to keep the schedule alive, see the last step
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Restore the word bundle
+        id: bundle-cache
+        uses: actions/cache@v4
+        with:
+          path: bundle
+          key: ${{ env.BUNDLE_TAG }}
+      - name: Download the word bundle
+        if: steps.bundle-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle
+          gh release download "$BUNDLE_TAG" --pattern bundle.tar.gz --dir .
+          tar -xzf bundle.tar.gz -C bundle
+
+      - name: Day files for today and tomorrow
+        env:
+          WORD_SEED: ${{ secrets.WORD_SEED }}
+        run: |
+          cd generator && uv sync --locked --no-dev
+          uv run slovo-daily --bundle ../bundle --candidates data/candidates.txt \
+            --out ../web/public/data --deploy
+
+      - name: Build the web app
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+        run: cd web && npm ci && npm run build
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      # A free Supabase project pauses after 7 days without traffic. One database call a
+      # day keeps it awake (public.ping, see the migration).
+      - name: Keep Supabase awake
+        if: vars.SUPABASE_URL != ''
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          curl -fsS -o /dev/null -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}'
+
+      # GitHub turns off the schedule of a public repo after 60 days without a commit.
+      # This call turns it on again each day, so the daily word never stops.
+      - name: Keep the schedule on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
+
+  migrate:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Apply the database migrations
+        if: env.SUPABASE_PROJECT_REF != ''
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          supabase db push

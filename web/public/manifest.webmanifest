@@ -1,0 +1,14 @@
+{
+  "name": "slovo",
+  "short_name": "slovo",
+  "description": "Denní hra se slovy. Hádej tajné slovo podle významu.",
+  "lang": "cs",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6efe6",
+  "theme_color": "#f6efe6",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

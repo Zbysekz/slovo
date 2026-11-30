@@ -1,0 +1,105 @@
+// Ties the local cache to the player's account on the server.
+
+import type { LocalCache } from "./storage";
+import { type DayProgress, reconcile } from "./progress";
+import type { Account, Remote } from "./remote";
+import { SyncQueue } from "./sync";
+import type { AccountActions } from "./ui/accountView";
+
+export class Online implements AccountActions {
+  account: Account | null = null;
+  private readonly queue: SyncQueue;
+  private chain: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly remote: Remote,
+    private readonly cache: LocalCache,
+    /** Runs after the cache or the account changed, to redraw the page. */
+    private readonly onChange: () => void,
+    private readonly onError: (err: unknown) => void,
+  ) {
+    this.queue = new SyncQueue(
+      (day) => this.saveNow(day),
+      (err) => {
+        onError(err);
+      },
+    );
+  }
+
+  /** Signs in (anonymously if needed), then merges the cache with the server. */
+  async start(captchaToken: () => Promise<string | undefined>): Promise<void> {
+    this.remote.onAccountChange((acc) => {
+      this.accountChanged(acc);
+    });
+    const acc = await this.remote.ensureAccount(captchaToken);
+    this.account = acc;
+    this.onChange();
+    await this.fullSync();
+  }
+
+  /** Queues a changed day for the server. */
+  save(day: DayProgress): void {
+    if (this.account !== null) this.queue.push(day);
+  }
+
+  /** Merges every day in the cache with the server. Runs one at a time. */
+  fullSync(): Promise<void> {
+    const run = async (): Promise<void> => {
+      const account = this.account;
+      if (account === null) return;
+      const { merged, toPush } = reconcile(this.cache.all(), await this.remote.loadDays());
+      for (const d of merged) this.cache.save(d);
+      this.onChange();
+      for (const d of toPush) await this.remote.saveDay(account.id, d);
+    };
+    this.chain = this.chain.then(run, run);
+    return this.chain;
+  }
+
+  private async saveNow(day: DayProgress): Promise<void> {
+    if (this.account === null) return;
+    await this.remote.saveDay(this.account.id, day);
+  }
+
+  private accountChanged(acc: Account | null): void {
+    if (acc === null) {
+      // Signed out: the cache belongs to the old account, so it goes.
+      this.cache.clear();
+      window.location.reload();
+      return;
+    }
+    const switched = this.account?.id !== acc.id;
+    this.account = acc;
+    this.onChange();
+    // A new account (for example after an e-mail link) gets this device's guesses too.
+    if (switched) this.fullSync().catch(this.onError);
+  }
+
+  linkEmail(email: string): Promise<void> {
+    return this.remote.linkEmail(email);
+  }
+
+  linkGoogle(): Promise<void> {
+    return this.remote.linkGoogle();
+  }
+
+  async signInEmail(email: string): Promise<void> {
+    await this.queue.flush();
+    await this.remote.signInEmail(email);
+  }
+
+  async signInGoogle(): Promise<void> {
+    await this.queue.flush();
+    await this.remote.signInGoogle();
+  }
+
+  signOut(): Promise<void> {
+    return this.remote.signOut();
+  }
+
+  async deleteData(): Promise<void> {
+    await this.remote.deleteAccount();
+    this.cache.clear();
+    window.location.reload();
+  }
+}

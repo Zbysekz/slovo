@@ -1,0 +1,71 @@
+# Supabase CLI settings for local development (`npx supabase start`).
+# The hosted project is set up in the Supabase dashboard; see BUILDING.md / INSTALL.md.
+project_id = "slovo"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = true
+port = 54324
+
+[storage]
+enabled = false
+
+[realtime]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "https://slovo.zz-doupe.com"
+additional_redirect_urls = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:4173"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+# Players start without a form; they can link an e-mail or Google later.
+enable_anonymous_sign_ins = true
+# Needed by linkIdentity() (link Google to an anonymous account).
+enable_manual_linking = true
+
+[auth.rate_limit]
+# Anonymous sign-ins per hour per IP address.
+anonymous_users = 30
+email_sent = 2
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+# Turn on in production with the Turnstile secret (dashboard: Authentication > Attack Protection).
+# [auth.captcha]
+# enabled = true
+# provider = "turnstile"
+# secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false

@@ -1,0 +1,132 @@
+// Player accounts and saved progress in Supabase. The browser talks to Supabase directly;
+// row level security on the server keeps each player to their own rows.
+
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import type { Database } from "./db-types";
+import { type DayProgress, parseGuesses } from "./progress";
+
+export interface RemoteConfig {
+  url: string;
+  publishableKey: string;
+  /** Where e-mail links and Google send the player back to. */
+  redirectTo: string;
+}
+
+export interface Account {
+  id: string;
+  anonymous: boolean;
+  email: string | null;
+}
+
+/** Recent days are enough for stats and streaks. */
+const MAX_ROWS = 1000;
+
+function toAccount(user: User): Account {
+  return { id: user.id, anonymous: user.is_anonymous === true, email: user.email ?? null };
+}
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`${what}: ${error.message}`);
+}
+
+export class Remote {
+  private readonly client: SupabaseClient<Database>;
+
+  constructor(private readonly cfg: RemoteConfig) {
+    this.client = createClient<Database>(cfg.url, cfg.publishableKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
+    });
+  }
+
+  /** The signed-in account. Signs in anonymously when there is no session yet. */
+  async ensureAccount(captchaToken: () => Promise<string | undefined>): Promise<Account> {
+    const { data, error } = await this.client.auth.getSession();
+    if (error) fail("Načtení přihlášení selhalo", error);
+    if (data.session) return toAccount(data.session.user);
+    const token = await captchaToken();
+    const res = await this.client.auth.signInAnonymously(token === undefined ? undefined : { options: { captchaToken: token } });
+    if (res.error) fail("Anonymní přihlášení selhalo", res.error);
+    if (!res.data.user) throw new Error("Anonymní přihlášení nevrátilo uživatele.");
+    return toAccount(res.data.user);
+  }
+
+  /** Calls back when the player signs in or out, for example after an e-mail link. */
+  onAccountChange(cb: (account: Account | null) => void): void {
+    this.client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "USER_UPDATED" || event === "SIGNED_OUT") {
+        cb(session ? toAccount(session.user) : null);
+      }
+    });
+  }
+
+  async loadDays(): Promise<DayProgress[]> {
+    const { data, error } = await this.client
+      .from("progress")
+      .select("game_date, guesses, solved_at")
+      .order("game_date", { ascending: false })
+      .limit(MAX_ROWS);
+    if (error) fail("Načtení postupu selhalo", error);
+    return data.map((row) => ({
+      date: row.game_date,
+      guesses: parseGuesses(row.guesses),
+      solvedAt: row.solved_at,
+    }));
+  }
+
+  async saveDay(accountId: string, day: DayProgress): Promise<void> {
+    const { error } = await this.client.from("progress").upsert(
+      {
+        user_id: accountId,
+        game_date: day.date,
+        guesses: day.guesses.map((g) => ({ w: g.w, r: g.r, t: g.t })),
+        solved_at: day.solvedAt,
+      },
+      { onConflict: "user_id,game_date" },
+    );
+    if (error) fail("Uložení postupu selhalo", error);
+  }
+
+  /** Turns the anonymous account into one with an e-mail. Supabase sends a link to confirm. */
+  async linkEmail(email: string): Promise<void> {
+    const { error } = await this.client.auth.updateUser({ email }, { emailRedirectTo: this.cfg.redirectTo });
+    if (error) fail("Připojení e-mailu selhalo", error);
+  }
+
+  /** Links a Google identity to the current account. The page goes to Google and back. */
+  async linkGoogle(): Promise<void> {
+    const { error } = await this.client.auth.linkIdentity({
+      provider: "google",
+      options: { redirectTo: this.cfg.redirectTo },
+    });
+    if (error) fail("Připojení účtu Google selhalo", error);
+  }
+
+  /** Sends a sign-in link for an existing account. */
+  async signInEmail(email: string): Promise<void> {
+    const { error } = await this.client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false, emailRedirectTo: this.cfg.redirectTo },
+    });
+    if (error) fail("Odeslání přihlašovacího odkazu selhalo", error);
+  }
+
+  async signInGoogle(): Promise<void> {
+    const { error } = await this.client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: this.cfg.redirectTo },
+    });
+    if (error) fail("Přihlášení přes Google selhalo", error);
+  }
+
+  async signOut(): Promise<void> {
+    const { error } = await this.client.auth.signOut();
+    if (error) fail("Odhlášení selhalo", error);
+  }
+
+  /** Deletes the account and, by cascade, all its rows. */
+  async deleteAccount(): Promise<void> {
+    const { error } = await this.client.rpc("delete_my_account");
+    if (error) fail("Smazání dat selhalo", error);
+    await this.signOut();
+  }
+}

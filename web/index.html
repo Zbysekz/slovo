@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="slovo – denní hra se slovy. Hádej tajné slovo podle toho, jak blízko je významem." />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>slovo</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#f6efe6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d1a24" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <header class="top">
+      <h1 class="logo"><span class="logo-mark" aria-hidden="true"></span>slovo</h1>
+      <nav class="nav" aria-label="Hlavní menu">
+        <button type="button" class="nav-btn" data-view="game" aria-current="page">Hra</button>
+        <button type="button" class="nav-btn" data-view="stats">Statistiky</button>
+        <button type="button" class="nav-btn" data-view="help">Jak hrát</button>
+        <button type="button" class="nav-btn" data-view="account">Účet</button>
+      </nav>
+    </header>
+
+    <main id="app">
+      <section id="view-game" class="view" data-view="game">
+        <p id="day-info" class="day-info"></p>
+        <form id="guess-form" class="guess-form" autocomplete="off">
+          <input
+            id="guess-input"
+            name="guess"
+            type="text"
+            lang="cs"
+            maxlength="40"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="send"
+            placeholder="Napiš slovo…"
+            aria-label="Tvůj tip"
+          />
+          <button type="submit" class="primary">Zkusit</button>
+        </form>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+
+        <div id="win" class="win" hidden>
+          <h2>Uhodnuto!</h2>
+          <p id="win-text"></p>
+          <button type="button" id="share-btn" class="primary">Zkopírovat výsledek</button>
+          <p id="share-msg" class="share-msg" aria-live="polite"></p>
+        </div>
+
+        <ol id="last-guess" class="guesses last" aria-label="Poslední tip"></ol>
+        <p id="guess-count" class="guess-count"></p>
+        <ol id="guess-list" class="guesses" aria-label="Tvoje tipy podle pořadí"></ol>
+        <p id="yesterday" class="yesterday" hidden></p>
+      </section>
+
+      <section id="view-stats" class="view" data-view="stats" hidden>
+        <h2>Statistiky</h2>
+        <dl id="stats" class="stats"></dl>
+      </section>
+
+      <section id="view-help" class="view prose" data-view="help" hidden>
+        <h2>Jak hrát</h2>
+        <p>
+          Každý den je jedno tajné slovo. Tvým úkolem je ho uhodnout. Ke každému tipu dostaneš
+          <strong>pořadí</strong>: číslo, které říká, jak blízko je tvé slovo tajnému slovu
+          <em>významem</em>. Tajné slovo má pořadí 1. Slovo s pořadím 2 je mu významem nejbližší,
+          a tak dál až k tisícům slov, která s ním nemají nic společného.
+        </p>
+        <p>
+          Nejde o podobnost písmen. „Kočka“ může být blízko slovu „pes“, ale „kočár“ ne. Blízkost
+          spočítal počítačový model z velkého množství českých textů, takže se občas splete.
+        </p>
+        <ul>
+          <li>Tajné slovo je vždy podstatné jméno.</li>
+          <li>Piš slova v základním tvaru. Běžné tvary (třeba „psa“) převedeme na základní sami.</li>
+          <li>🔥 pořadí do 300 – hoří, 🟧 do 1500 – teplo, 🧊 dál – zima.</li>
+          <li>Nové slovo je každý den o půlnoci pražského času.</li>
+        </ul>
+
+        <h3>Soukromí</h3>
+        <p>
+          Tvůj postup ukládáme v tomto prohlížeči. Když je zapnuté ukládání na server, ukládáme ho
+          také do databáze Supabase v EU (Frankfurt), abys mohl pokračovat i na jiném zařízení.
+          Ukládáme jen tvoje tipy a jejich čas. E-mail jen tehdy, když ho sám připojíš. Žádnou
+          analytiku, reklamu ani sledovací cookies nepoužíváme. Všechna data můžeš kdykoli smazat
+          v sekci Účet.
+        </p>
+
+        <h3>Zdroje</h3>
+        <p>
+          Vektory slov: fastText (Facebook AI Research, CC BY-SA 3.0). Seznam slov a jejich tvarů:
+          Wikislovník přes kaikki.org (CC BY-SA). Četnost slov: wordfreq (CC BY-SA 4.0). Hra
+          nepoužívá kód, texty ani grafiku jiných her.
+        </p>
+      </section>
+
+      <section id="view-account" class="view" data-view="account" hidden>
+        <h2>Účet</h2>
+        <p id="account-state" class="account-state"></p>
+
+        <div id="account-local" hidden>
+          <p>Ukládání na server není zapnuté. Postup se ukládá jen v tomto prohlížeči.</p>
+        </div>
+
+        <div id="account-anon" hidden>
+          <h3>Uložit postup na všech zařízeních</h3>
+          <p>Připoj k anonymnímu účtu e-mail nebo Google. Pak se přihlásíš kdekoli jinde.</p>
+          <form id="link-email-form" class="inline-form">
+            <input id="link-email" type="email" required placeholder="tvuj@email.cz" aria-label="E-mail" />
+            <button type="submit">Připojit e-mail</button>
+          </form>
+          <button type="button" id="link-google">Připojit Google</button>
+
+          <h3>Přihlásit se na jiném zařízení</h3>
+          <p>Máš už účet? Přihlas se. Tipy z tohoto zařízení se přidají k tvému účtu.</p>
+          <form id="signin-email-form" class="inline-form">
+            <input id="signin-email" type="email" required placeholder="tvuj@email.cz" aria-label="E-mail" />
+            <button type="submit">Poslat odkaz</button>
+          </form>
+          <button type="button" id="signin-google">Přihlásit přes Google</button>
+        </div>
+
+        <div id="account-user" hidden>
+          <button type="button" id="signout">Odhlásit se</button>
+        </div>
+
+        <div id="account-delete" hidden>
+          <h3>Smazat data</h3>
+          <p>Smaže účet a všechny uložené tipy na serveru i v tomto prohlížeči. Nejde to vrátit.</p>
+          <button type="button" id="delete-data" class="danger">Smazat moje data</button>
+        </div>
+      </section>
+    </main>
+
+    <div id="captcha" class="captcha" hidden></div>
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

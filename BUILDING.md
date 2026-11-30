@@ -1,0 +1,94 @@
+# Building slovo
+
+## Word bundle (one-off)
+
+The bundle is the vocabulary, its word vectors and the forms map. It is built on a
+developer machine and goes up as a GitHub release asset. CI only downloads it.
+
+Put the downloads in their own directory outside the repo (`../slovo-cache` by default):
+
+```bash
+mkdir -p ../slovo-cache/kaikki ../slovo-cache/fasttext
+curl -L -o ../slovo-cache/kaikki/kaikki.org-dictionary-Czech.jsonl.gz \
+  https://kaikki.org/dictionary/Czech/kaikki.org-dictionary-Czech.jsonl.gz
+curl -L -o ../slovo-cache/fasttext/cc.cs.300.vec.gz \
+  https://dl.fbaipublicfiles.com/fasttext/vectors-crawl/cc.cs.300.vec.gz   # 1.2 GB
+
+cd generator && uv sync --extra vocab && cd ..
+make vocab                          # out/vocab: vocab.tsv, forms.json, candidates_auto.txt
+make bundle MODEL=fasttext          # out/bundle-fasttext
+```
+
+Other models, for comparison:
+
+```bash
+cd generator && uv sync --extra vocab --extra bge && cd ..
+make bundle MODEL=bge               # BAAI/bge-m3, uses the GPU if there is one
+OPENAI_API_KEY=... make bundle MODEL=openai
+make compare                        # out/compare.md (blind), out/compare.key.txt
+```
+
+### Publish the bundle
+
+```bash
+make bundle-tar BUNDLE=out/bundle-<model>      # out/bundle.tar.gz
+gh release create bundle-v1 out/bundle.tar.gz --title "Word bundle v1" --notes "Model: <model>"
+```
+
+A new bundle gets a new tag (`bundle-v2`), and `BUNDLE_TAG` in `deploy.yml` changes in the
+same commit. The cache key is the tag, so CI downloads the new bundle once.
+
+### Secret-word candidates
+
+`make vocab` writes `out/vocab/candidates_auto.txt`. Review it by hand, remove bad words,
+and save it as `generator/data/candidates.txt`. When you add or remove a candidate, the
+words of all days change (the shuffle is over the whole list), and so do past answers.
+Change the list only before launch, or accept that the order changes.
+
+## GitHub set-up (one-off)
+
+1. Create the repo `slovo` and push `main`.
+2. Settings → Pages → Source: **GitHub Actions**. Custom domain: `slovo.zz-doupe.com`,
+   then tick **Enforce HTTPS** once the certificate is ready.
+3. DNS at Namecheap: `CNAME  slovo  zbysekz.github.io.`
+4. Settings → Secrets and variables → Actions:
+   - secret `WORD_SEED`: a long random string (`openssl rand -hex 32`);
+   - the Supabase variables and secrets in the README table.
+5. Publish the bundle (above), then run the workflow once by hand (Actions → Check and
+   deploy → Run workflow).
+
+## Supabase set-up (one-off)
+
+1. Create a free project at supabase.com, region **Central EU (Frankfurt)**.
+2. Authentication → Sign In / Providers: turn on **Anonymous sign-ins**, **Email**
+   (magic link) and **Google** (needs an OAuth client from Google Cloud Console).
+3. Authentication → URL Configuration: Site URL `https://slovo.zz-doupe.com`, redirect URLs
+   `https://slovo.zz-doupe.com/**` and `http://localhost:5173/**`.
+4. Optional: Authentication → Attack Protection → captcha with Cloudflare Turnstile. Put the
+   secret key there, and the site key into the GitHub variable `TURNSTILE_SITE_KEY`.
+5. Copy the project URL and the publishable key into the GitHub variables, and the project
+   ref into `SUPABASE_PROJECT_REF`. Create an access token (Account → Access Tokens) for
+   `SUPABASE_ACCESS_TOKEN`.
+6. The next push to `main` applies the migrations (`supabase db push`).
+
+## Tests
+
+```bash
+make lint test e2e
+```
+
+The database tests need the local Supabase stack (Docker):
+
+```bash
+npx supabase start
+npx supabase test db
+npx supabase stop
+```
+
+## Pipeline
+
+`.github/workflows/deploy.yml`:
+
+- `check` (every push and pull request): lint, unit tests, browser tests.
+- `deploy` (push to `main`, every night at 23:05 UTC, by hand): day files, build, GitHub Pages.
+- `migrate` (push to `main`): `supabase db push`, skipped until `SUPABASE_PROJECT_REF` is set.

@@ -1,0 +1,30 @@
+{
+  "hashLen": 10,
+  "cases": [
+    {
+      "date": "2026-12-01",
+      "word": "pes",
+      "hash": "547f88e80f"
+    },
+    {
+      "date": "2026-12-01",
+      "word": "kočka",
+      "hash": "ee0738ad6d"
+    },
+    {
+      "date": "2027-03-28",
+      "word": "žluťoučký",
+      "hash": "30563c097a"
+    },
+    {
+      "date": "2026-10-25",
+      "word": "dům",
+      "hash": "bb2c25f648"
+    },
+    {
+      "date": "2026-12-31",
+      "word": "čtvrť",
+      "hash": "7ae85dfd4b"
+    }
+  ]
+}

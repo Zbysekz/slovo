@@ -1,0 +1,69 @@
+[project]
+name = "slovo-gen"
+version = "0.1.0"
+description = "Builds the vocabulary, the word vectors and the daily rank files of the slovo game."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "numpy~=2.3.0",
+]
+
+[project.optional-dependencies]
+# Only the one-off vocabulary build needs wordfreq. CI does not install it.
+vocab = ["wordfreq~=3.1.1"]
+# Only the one-off BGE-M3 embedding needs torch. CI does not install it.
+bge = ["sentence-transformers~=5.1.0"]
+
+[project.scripts]
+slovo-vocab = "slovo_gen.vocab:main"
+slovo-embed = "slovo_gen.embed:main"
+slovo-daily = "slovo_gen.daily:main"
+slovo-compare = "slovo_gen.compare:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+  "mypy",
+  "ruff",
+  "pytest",
+  "pip-audit",
+]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+warn_unreachable = true
+enable_error_code = [
+  "ignore-without-code",
+  "redundant-expr",
+  "truthy-bool",
+  "possibly-undefined",
+  "explicit-override",
+]
+
+[[tool.mypy.overrides]]
+module = ["wordfreq", "sentence_transformers"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F", "I", "B", "UP", "S", "C90", "SIM", "RET", "PL", "RUF", "BLE", "ERA", "TD",
+]
+ignore = ["TD002"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-statements = 50
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004"]

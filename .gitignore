@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+node_modules/
+dist/
+.env
+.env.local
+/bundle/
+/out/
+web/public/data/
+web/test-results/
+web/playwright-report/
+supabase/.temp/
+supabase/.branches/
