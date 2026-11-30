@@ -1,7 +1,8 @@
 """Turn the vocabulary into a bundle: words, unit vectors and the forms map.
 
 Models:
-  fasttext  Czech fastText vectors (cc.cs.300.vec.gz), read from a local file.
+  fasttext  Czech fastText vectors (cc.cs.300.vec.gz), read from a local file; each word
+            gets the mean over its inflected forms.
   bge       BAAI/bge-m3 through sentence-transformers, on the local CPU or GPU.
   openai    text-embedding-3-large through the OpenAI API (needs OPENAI_API_KEY).
 
@@ -34,18 +35,41 @@ OPENAI_MODEL = "text-embedding-3-large"
 OPENAI_BATCH = 1000
 
 
-def embed_fasttext(words: list[str], vec_path: Path) -> tuple[list[str], NDArray[np.float32]]:
-    """Read only the rows of our words from the 2-million-word text file."""
-    wanted = set(words)
-    found: dict[str, NDArray[np.float32]] = {}
+def embed_fasttext(words: list[str], forms: dict[str, str], vec_path: Path) -> tuple[list[str], NDArray[np.float32]]:
+    """Give each word the mean of the unit vectors of its base form and its inflected forms.
+
+    fastText learns one vector per written form. The vector of "kniha" alone knows mostly
+    the nominative: it sits close to other feminine nouns and far from "slovník" or "číst".
+    The mean over all forms keeps the meaning and drops much of the grammar. A word whose
+    base form has no vector is left out, as before.
+    """
+    members: dict[str, list[str]] = {w: [w] for w in words}
+    for form, lemma in forms.items():
+        if lemma in members and form != lemma:
+            members[lemma].append(form)
+    owners: dict[str, list[str]] = {}
+    for lemma, written in members.items():
+        for form in written:
+            owners.setdefault(form, []).append(lemma)
+
+    sums: dict[str, NDArray[np.float32]] = {}
+    has_base: set[str] = set()
+    seen: set[str] = set()
     with gzip.open(vec_path, "rt", encoding="utf-8", errors="replace") as f:
         next(f)  # header: count and dimension
         for line in f:
-            word, _, rest = line.partition(" ")
-            if word in wanted and word not in found:
-                found[word] = np.array(rest.split(), dtype=np.float32)
-    kept = [w for w in words if w in found]
-    return kept, np.stack([found[w] for w in kept])
+            form, _, rest = line.partition(" ")
+            if form not in owners or form in seen:
+                continue
+            seen.add(form)
+            vector = np.array(rest.split(), dtype=np.float32)
+            vector /= max(float(np.linalg.norm(vector)), 1e-9)
+            for lemma in owners[form]:
+                sums[lemma] = sums[lemma] + vector if lemma in sums else vector.copy()
+                if form == lemma:
+                    has_base.add(lemma)
+    kept = [w for w in words if w in has_base]
+    return kept, np.stack([sums[w] for w in kept])
 
 
 def embed_bge(words: list[str]) -> tuple[list[str], NDArray[np.float32]]:
@@ -86,10 +110,11 @@ def main() -> None:
 
     vocab_dir: Path = args.vocab
     words = [line.split("\t")[0] for line in (vocab_dir / "vocab.tsv").read_text(encoding="utf-8").splitlines()]
+    all_forms: dict[str, str] = json.loads((vocab_dir / "forms.json").read_text(encoding="utf-8"))["forms"]
     if args.model == "fasttext":
         if args.vec is None:
             parser.error("--vec is required for fasttext")
-        kept, vectors = embed_fasttext(words, args.vec)
+        kept, vectors = embed_fasttext(words, all_forms, args.vec)
     elif args.model == "bge":
         kept, vectors = embed_bge(words)
     else:
@@ -97,7 +122,6 @@ def main() -> None:
     log.info("%s: %d of %d words have a vector", args.model, len(kept), len(words))
 
     kept_set = set(kept)
-    all_forms: dict[str, str] = json.loads((vocab_dir / "forms.json").read_text(encoding="utf-8"))["forms"]
     forms = {f: lemma for f, lemma in all_forms.items() if lemma in kept_set}
     save_bundle(Bundle(words=kept, vectors=unit_rows(vectors), forms=forms, model=args.model), args.out)
 

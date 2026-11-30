@@ -64,7 +64,7 @@ Set-up steps: [BUILDING.md](BUILDING.md).
 Data lives in two places:
 - **Supabase** (EU, Frankfurt): tables `public.progress` (one row per player and game) and
   `public.profiles` (nicknames). Players can delete their own data in the game.
-- **GitHub release `bundle-v1`**: the word bundle (words, vectors, forms). It is built
+- **GitHub release `bundle-v2`**: the word bundle (words, vectors, forms). It is built
   once and does not change from game to game.
 
 ## Licences

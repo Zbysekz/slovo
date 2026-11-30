@@ -31,6 +31,11 @@ to carry the company identity do not apply.
   (kaikki.org extract, CC BY-SA). The frequency comes from `wordfreq` (CC BY-SA 4.0). The
   Hunspell dictionary was tried and dropped: it mixes inflected forms ("psa", "domu") into
   its base-word list.
+- **Word vectors:** fastText cc.cs.300, one vector per base word: the mean of the unit
+  vectors of the base form and all its inflected forms. fastText learns one vector per
+  written form, and the base form alone carries a lot of grammar: "kniha" was close to
+  other feminine nouns and far from "slovník" (rank 1050) or "číst" (943). With the mean
+  they are 143 and 35. (`bundle-v1` used the base form only.)
 - **Secret words** (`generator/data/words.txt`, `generator/data/hard.txt`) are plain nouns:
   no function words, proper names, vulgar, rare or dated words. Common words are the most
   frequent nouns. Hard words have scattered nearest neighbours, so the ranks help less; the
