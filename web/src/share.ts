@@ -1,7 +1,7 @@
 // Share text after a win. It shows how the game went, never the word.
 
 import { BAND_ICON, bandOf } from "./bands";
-import { weekMonday, wordNumber } from "./games";
+import { gameLink, weekMonday, wordNumber } from "./games";
 import { type GameProgress, guessesToWin } from "./progress";
 import { czechShortDate } from "./week";
 
@@ -18,6 +18,7 @@ export function gameTitle(id: string): string {
   return `SLOVO č. ${String(wordNumber(id) ?? 0)}`;
 }
 
+/** url is the page address; the text links straight to this game, so a friend can play it too. */
 export function shareText(p: GameProgress, url: string): string {
   const n = guessesToWin(p);
   const played = p.guesses.slice(0, n);
@@ -32,5 +33,5 @@ export function shareText(p: GameProgress, url: string): string {
     `${BAND_ICON.warm} ${String(count.warm)}`,
     `${BAND_ICON.cold} ${String(count.cold)}`,
   ].join("  ");
-  return `${gameTitle(p.game)}\n${result}\n${bands}\n${url}`;
+  return `${gameTitle(p.game)}\n${result}\n${bands}\n${url}${gameLink(p.game)}`;
 }

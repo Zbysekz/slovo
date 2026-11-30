@@ -167,6 +167,7 @@ describe("shareText", () => {
     expect(text).toContain("uhodnuto na 4 pokusy");
     expect(text).toContain("🔥 1  🌡️ 1  🧊 1");
     expect(text).not.toContain("pes");
+    expect(text.endsWith("\nhttps://slovo.zz-doupe.com/#12")).toBe(true);
     expect(gameTitle("w2026-11-30")).toBe("SLOVO Megaslovo týdne 30. 11.");
   });
 });

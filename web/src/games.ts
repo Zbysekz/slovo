@@ -32,6 +32,23 @@ export function kindOf(id: string): GameKind {
   return weekMonday(id) === null ? "word" : "week";
 }
 
+/** The page link that opens a game: "#12" for word 12, "#megaslovo" for the mega word. */
+export function gameLink(id: string): string {
+  const n = wordNumber(id);
+  return n === null ? "#megaslovo" : `#${String(n)}`;
+}
+
+export type LinkTarget = { kind: "word"; n: number } | { kind: "week" };
+
+/** What a page link asks for. Null when the link is not a game, or the word is not out yet. */
+export function parseGameLink(hash: string, published: number): LinkTarget | null {
+  if (hash === "#megaslovo") return { kind: "week" };
+  const m = /^#([1-9][0-9]{0,5})$/u.exec(hash);
+  if (m?.[1] === undefined) return null;
+  const n = Number(m[1]);
+  return n <= published ? { kind: "word", n } : null;
+}
+
 /**
  * The word to play: the lowest number from 1 to published that the player has not
  * finished. Null when every published word is finished.

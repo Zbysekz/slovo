@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bandOf, barPercent } from "./bands";
 import { readEnv } from "./env";
-import { kindOf, nextWord, weekId, weekMonday, wordId, wordNumber } from "./games";
+import { gameLink, kindOf, nextWord, parseGameLink, weekId, weekMonday, wordId, wordNumber } from "./games";
 import { maskKey, readRanks, writeRanks, xorBytes } from "./mask";
 import { checkNickname, parseGameStats, parseRanking } from "./players";
 import { isValidWord, normalise, toLemma } from "./text";
@@ -73,6 +73,14 @@ describe("game ids", () => {
   });
 
   it("picks the lowest unfinished word", () => {
+    expect(gameLink("p12")).toBe("#12");
+    expect(gameLink("w2026-11-30")).toBe("#megaslovo");
+    expect(parseGameLink("#12", 1000)).toEqual({ kind: "word", n: 12 });
+    expect(parseGameLink("#megaslovo", 1000)).toEqual({ kind: "week" });
+    expect(parseGameLink("#1001", 1000)).toBeNull();
+    expect(parseGameLink("#0", 1000)).toBeNull();
+    expect(parseGameLink("#abc", 1000)).toBeNull();
+    expect(parseGameLink("", 1000)).toBeNull();
     expect(nextWord(new Set(), 3)).toBe(1);
     expect(nextWord(new Set(["p1", "p3"]), 3)).toBe(2);
     expect(nextWord(new Set(["p1", "p2", "p3"]), 3)).toBeNull();

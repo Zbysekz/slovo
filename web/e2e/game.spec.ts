@@ -171,3 +171,23 @@ test("dark is the default, and the switch keeps light after a reload", async ({ 
   await expect(root).not.toHaveAttribute("data-theme", "light");
   expect(problems).toEqual([]);
 });
+
+test("a shared link opens that word, then play goes on in the normal order", async ({ page }) => {
+  const problems = await prepare(page);
+  await page.goto("/#2", { waitUntil: "networkidle" });
+  const b = board(page, "game");
+  await expect(b.getByRole("heading", { name: "Slovo č. 2" })).toBeVisible();
+  await guess(b, "strom");
+  await expect(b.getByRole("heading", { name: "Uhodnuto!" })).toBeVisible();
+  await b.getByRole("button", { name: /Další slovo/u }).click();
+  await expect(b.getByRole("heading", { name: "Slovo č. 1" })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+
+  await page.goto("/#megaslovo", { waitUntil: "networkidle" });
+  await expect(board(page, "week").getByRole("heading", { name: "Megaslovo týdne" })).toBeVisible();
+  // A word that is not out yet: a fresh page ignores the link and opens the next word.
+  await page.goto("/#999", { waitUntil: "networkidle" });
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(b.getByRole("heading", { name: "Slovo č. 1" })).toBeVisible();
+  expect(problems).toEqual([]);
+});

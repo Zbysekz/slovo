@@ -9,7 +9,7 @@ import "./style.css";
 
 import { DataSource, type Published, type Vocab } from "./data";
 import { readEnv } from "./env";
-import { nextWord, weekId, wordId } from "./games";
+import { nextWord, parseGameLink, weekId, wordId } from "./games";
 import { Online } from "./online";
 import type { GameProgress } from "./progress";
 import { Remote } from "./remote";
@@ -85,16 +85,42 @@ function showOthers(p: GameProgress): void {
   );
 }
 
+async function openWord(n: number): Promise<void> {
+  if (vocab === null) return;
+  wordBoard.showEmpty(`Slovo č. ${String(n)}`, "Načítám…");
+  const game = await source.game(wordId(n), vocab);
+  wordBoard.open(game, `Slovo č. ${String(n)}`, "");
+}
+
 async function openNextWord(): Promise<void> {
   if (vocab === null || published === null) return;
+  // A link to one word ("#12") is used up: the next word comes from the normal order.
+  if (window.location.hash !== "") window.history.replaceState(null, "", BASE);
   const n = nextWord(finishedIds(cache.all()), published.words);
   if (n === null) {
     wordBoard.showEmpty("Všechno hotovo!", "Prošel jsi všechna slova. Nová brzy přibudou, zkus zatím megaslovo.");
     return;
   }
-  wordBoard.showEmpty(`Slovo č. ${String(n)}`, "Načítám…");
-  const game = await source.game(wordId(n), vocab);
-  wordBoard.open(game, `Slovo č. ${String(n)}`, "");
+  await openWord(n);
+}
+
+/**
+ * Opens the game in the page link, if any: "#12" is word 12 (a friend shared it),
+ * "#megaslovo" is the mega word. True when the link opened a game.
+ */
+async function openLinkedGame(): Promise<boolean> {
+  if (published === null) return false;
+  const target = parseGameLink(window.location.hash, published.words);
+  if (target === null) return false;
+  if (target.kind === "week") {
+    showView("week");
+    refreshWeekBoard();
+    await openWeek();
+    return true;
+  }
+  showView("game");
+  await openWord(target.n);
+  return true;
 }
 
 function weekInfo(): string {
@@ -163,7 +189,7 @@ async function loadData(): Promise<void> {
   }
   vocab = wordsRes.value;
   published = pubRes.value;
-  await openNextWord();
+  if (!(await openLinkedGame())) await openNextWord();
 }
 
 function startOnline(): void {
@@ -192,6 +218,10 @@ function main(): void {
   setupTheme(byId("theme-toggle", HTMLButtonElement), window.localStorage);
   cache.dropLegacy();
   setupHome();
+  // A game link pasted into an open tab ("#12") opens that game too.
+  window.addEventListener("hashchange", () => {
+    openLinkedGame().catch(reportError);
+  });
   setupNav((view) => {
     if (view === "week") {
       openWeek().catch(reportError);
