@@ -11,6 +11,9 @@ export class Online implements AccountActions {
   account: Account | null = null;
   private readonly queue: SyncQueue;
   private chain: Promise<void> = Promise.resolve();
+  /** Settles when the first sign-in is over, with or without success. */
+  private readonly signedIn: Promise<void>;
+  private signInOver: () => void = () => undefined;
 
   constructor(
     private readonly remote: Remote,
@@ -19,6 +22,9 @@ export class Online implements AccountActions {
     private readonly onChange: () => void,
     private readonly onError: (err: unknown) => void,
   ) {
+    this.signedIn = new Promise((resolve) => {
+      this.signInOver = resolve;
+    });
     this.queue = new SyncQueue(
       (p) => this.saveNow(p),
       (err) => {
@@ -32,7 +38,12 @@ export class Online implements AccountActions {
     this.remote.onAccountChange((acc) => {
       this.accountChanged(acc);
     });
-    const acc = await this.remote.ensureAccount(captchaToken);
+    let acc: Account;
+    try {
+      acc = await this.remote.ensureAccount(captchaToken);
+    } finally {
+      this.signInOver();
+    }
     this.account = acc;
     this.onChange();
     await this.fullSync();
@@ -86,13 +97,16 @@ export class Online implements AccountActions {
   }
 
   /** Statistics of all players in a game. Sends pending saves first, so the player's own
-   * game counts. */
+   * game counts. The server answers only a signed-in player, so a call made while the
+   * page is still signing in waits for that. */
   async gameStats(game: string): Promise<GameStats> {
+    await this.signedIn;
     await this.queue.flush();
     return this.remote.gameStats(game);
   }
 
   async playerRanking(): Promise<Ranking> {
+    await this.signedIn;
     await this.queue.flush();
     return this.remote.playerRanking();
   }
