@@ -192,7 +192,11 @@ describe("data files", () => {
   });
 
   it("checks games.json", () => {
-    expect(parsePublished({ v: 2, words: 10, week: "2026-11-30", lastWeek: "2026-11-23" }).words).toBe(10);
+    expect(parsePublished({ v: 2, words: 10, week: "2026-11-30", lastWeek: "2026-11-23" }).nextWeek).toBeNull();
+    expect(parsePublished({ v: 2, words: 10, week: "2026-11-30", lastWeek: "2026-11-23", nextWeek: "2026-12-07" }).nextWeek).toBe(
+      "2026-12-07",
+    );
+    expect(() => parsePublished({ v: 2, words: 10, week: "2026-11-30", lastWeek: "2026-11-23", nextWeek: 7 })).toThrow();
     expect(() => parsePublished({ v: 2, words: -1, week: "2026-11-30", lastWeek: "2026-11-23" })).toThrow();
     expect(() => parsePublished({ v: 1, words: 1, week: "x", lastWeek: "y" })).toThrow();
   });

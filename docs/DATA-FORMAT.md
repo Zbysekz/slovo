@@ -55,12 +55,17 @@ result differs from what the player typed, the UI says so ("„ruce“ beru jako
 What is published now.
 
 ```json
-{ "v": 2, "words": 1000, "week": "2026-11-30", "lastWeek": "2026-11-23" }
+{ "v": 2, "words": 1000, "week": "2026-11-30", "lastWeek": "2026-11-23", "nextWeek": "2026-12-07" }
 ```
 
 - `words`: the highest published word number. Words `p1` to `p<words>` exist.
-- `week`: the Monday of the current mega word. `lastWeek`: the Monday of the previous one,
-  whose answer file exists.
+- `week`: the Monday of the current mega word on the day of the nightly run. `lastWeek`:
+  the Monday of the previous one, whose answer file exists.
+- `nextWeek`: the Monday of next week's mega word, whose game file is out already.
+  GitHub starts the nightly run hours late, so the client picks the week by the Prague
+  clock: from midnight on Sunday it plays `nextWeek`, and takes the previous answer from
+  rank 1 of the `week` game file. Older files have no `nextWeek`; the client then plays
+  `week`.
 
 ### `/data/games/<id>.bin`
 

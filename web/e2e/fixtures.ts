@@ -23,6 +23,7 @@ const ORDER: Readonly<Record<string, readonly string[]>> = {
   strom: ["strom", "les", "list", "pták", "slunce", "voda", "kost", "vlk", "pes", "kočka", "ruka", "noc", "měsíc", "hvězda", "auto", "stůl"],
   hvězda: ["hvězda", "měsíc", "slunce", "noc", "pták", "les", "strom", "list", "voda", "vlk", "pes", "kočka", "kost", "ruka", "stůl", "auto"],
   měsíc: ["měsíc", "hvězda", "noc", "slunce", "voda", "les", "strom", "list", "pták", "vlk", "pes", "kočka", "kost", "ruka", "auto", "stůl"],
+  slunce: ["slunce", "měsíc", "hvězda", "noc", "voda", "strom", "les", "list", "pták", "vlk", "pes", "kočka", "kost", "ruka", "auto", "stůl"],
 };
 
 export const WORD_SECRETS = ["pes", "strom", "hvězda"] as const;
@@ -52,19 +53,30 @@ export function currentWeek(): string {
   return pragueMonday(new Date());
 }
 
-/** Every fixture file by its path under /data/. */
-export function dataFiles(): Map<string, string | Uint8Array> {
+/**
+ * Every fixture file by its path under /data/. With late = true the files are as the
+ * nightly run left them last week: the current week is only the published next week.
+ */
+export function dataFiles(late = false): Map<string, string | Uint8Array> {
   const week = currentWeek();
   const lastWeek = addDays(week, -7);
   const files = new Map<string, string | Uint8Array>();
   files.set("words.json", JSON.stringify({ v: 2, words: WORDS }));
   files.set("forms.json", JSON.stringify({ v: 2, forms: FORMS }));
-  files.set("games.json", JSON.stringify({ v: 2, words: WORD_SECRETS.length, week, lastWeek }));
   WORD_SECRETS.forEach((secret, i) => {
     const id = `p${String(i + 1)}`;
     files.set(`games/${id}.bin`, gameFile(id, secret));
   });
   files.set(`games/w${week}.bin`, gameFile(`w${week}`, WEEK_SECRET));
-  files.set(`games/w${lastWeek}.answer.json`, JSON.stringify({ v: 2, id: `w${lastWeek}`, word: LAST_WEEK_SECRET }));
+  if (late) {
+    const published = { v: 2, words: WORD_SECRETS.length, week: lastWeek, lastWeek: addDays(week, -14), nextWeek: week };
+    files.set("games.json", JSON.stringify(published));
+    files.set(`games/w${lastWeek}.bin`, gameFile(`w${lastWeek}`, LAST_WEEK_SECRET));
+  } else {
+    const nextWeek = addDays(week, 7);
+    files.set("games.json", JSON.stringify({ v: 2, words: WORD_SECRETS.length, week, lastWeek, nextWeek }));
+    files.set(`games/w${nextWeek}.bin`, gameFile(`w${nextWeek}`, "hvězda"));
+    files.set(`games/w${lastWeek}.answer.json`, JSON.stringify({ v: 2, id: `w${lastWeek}`, word: LAST_WEEK_SECRET }));
+  }
   return files;
 }

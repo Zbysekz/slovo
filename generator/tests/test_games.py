@@ -122,10 +122,10 @@ def test_publish_writes_every_file(tmp_path: Path) -> None:
         env={"WORD_SEED": "test-seed-0123456789", "PATH": ""},
     )
     games = json.loads((out / "games.json").read_text(encoding="utf-8"))
-    assert games == {"v": 2, "words": 2, "week": "2026-11-30", "lastWeek": "2026-11-23"}
+    assert games == {"v": 2, "words": 2, "week": "2026-11-30", "lastWeek": "2026-11-23", "nextWeek": "2026-12-07"}
     words = json.loads((out / "words.json").read_text(encoding="utf-8"))["words"]
     assert words == small_bundle().words
-    for game_id in ["p1", "p2", "w2026-11-30"]:
+    for game_id in ["p1", "p2", "w2026-11-30", "w2026-12-07"]:
         ranks = decode_ranks((out / "games" / f"{game_id}.bin").read_bytes(), game_id)
         assert sorted(ranks.tolist()) == [1, 2, 3, 4, 5]
     secrets = {words[int(np.argmin(decode_ranks((out / "games" / f"p{n}.bin").read_bytes(), f"p{n}")))] for n in (1, 2)}

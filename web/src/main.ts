@@ -9,7 +9,7 @@ import "./style.css";
 
 import { DataSource, type Published, type Vocab } from "./data";
 import { readEnv } from "./env";
-import { nextWord, parseGameLink, weekId, wordId } from "./games";
+import { activeWeek, nextWord, parseGameLink, type WeekPlan, weekId, wordId } from "./games";
 import { Online } from "./online";
 import type { GameProgress } from "./progress";
 import { Remote } from "./remote";
@@ -123,43 +123,70 @@ async function openLinkedGame(): Promise<boolean> {
   return true;
 }
 
+/** The mega word for the Prague clock now; null until games.json is loaded. */
+function weekPlan(): WeekPlan | null {
+  return published === null ? null : activeWeek(published, pragueMonday(new Date()));
+}
+
 function weekInfo(): string {
-  if (published === null) return "";
-  const left = weekEnd(published.week).getTime() - Date.now();
+  const plan = weekPlan();
+  if (plan === null) return "";
+  const left = weekEnd(plan.week).getTime() - Date.now();
   if (left <= 0) return "Nové megaslovo se právě chystá. Zkus to za chvíli.";
   return `Nové megaslovo v neděli o půlnoci · zbývá ${timeLeftText(left)}`;
 }
 
 async function openWeek(): Promise<void> {
-  if (vocab === null || published === null || weekOpened) return;
+  const plan = weekPlan();
+  if (vocab === null || plan === null || weekOpened) return;
   weekOpened = true;
   weekBoard.showEmpty("Megaslovo týdne", "Načítám…");
-  const id = weekId(published.week);
   try {
-    weekBoard.open(await source.game(id, vocab), "Megaslovo týdne", weekInfo());
+    weekBoard.open(await source.game(weekId(plan.week), vocab), "Megaslovo týdne", weekInfo());
   } catch (err: unknown) {
     weekOpened = false;
     weekBoard.showEmpty("Megaslovo týdne", errorText(err));
   }
-  const last = await source.weekAnswer(weekId(published.lastWeek));
+  const last =
+    plan.last.from === "answer" ? await source.weekAnswer(plan.last.id) : (await source.game(plan.last.id, vocab)).secret;
   const p = byId("week-last", HTMLParagraphElement);
   p.hidden = last === null;
   p.textContent = last === null ? "" : `Minulé megaslovo bylo: ${last}`;
 }
 
+/**
+ * Keeps the mega word in step with the clock. At midnight on Sunday an open board moves
+ * to the new week. If the files do not have the new week yet, the page loads again when
+ * the player comes back to it, to get newer files.
+ */
+function checkWeek(reloadIfStale: boolean): void {
+  const plan = weekPlan();
+  if (plan === null) return;
+  const open = weekBoard.gameId();
+  if (open !== null && open !== weekId(plan.week)) {
+    weekOpened = false;
+    openWeek().catch(reportError);
+    refreshWeekBoard();
+  } else if (open !== null) {
+    weekBoard.setInfo(weekInfo());
+  }
+  if (reloadIfStale && Date.now() >= weekEnd(plan.week).getTime()) window.location.reload();
+}
+
 function refreshWeekBoard(): void {
-  if (published === null) return;
+  const plan = weekPlan();
+  if (plan === null) return;
   if (online === null) {
     renderWeekBoardState("Žebříček potřebuje připojení k serveru.");
     return;
   }
-  online.gameStats(weekId(published.week)).then(renderWeekBoard, (err: unknown) => {
+  online.gameStats(weekId(plan.week)).then(renderWeekBoard, (err: unknown) => {
     renderWeekBoardState(`Žebříček teď nejde načíst: ${errorText(err)}`);
   });
 }
 
 function showStats(): void {
-  renderStats(computeStats(cache.all(), published?.week ?? pragueMonday(new Date())));
+  renderStats(computeStats(cache.all(), weekPlan()?.week ?? pragueMonday(new Date())));
   if (online === null) {
     renderRankingState("Žebříček hráčů potřebuje připojení k serveru.");
     return;
@@ -189,6 +216,11 @@ async function loadData(): Promise<void> {
   }
   vocab = wordsRes.value;
   published = pubRes.value;
+  // A player who chose the mega word before the data came sees it now, not an empty board.
+  if (!byId("view-week", HTMLElement).hidden) {
+    openWeek().catch(reportError);
+    refreshWeekBoard();
+  }
   if (!(await openLinkedGame())) await openNextWord();
 }
 
@@ -240,15 +272,12 @@ function main(): void {
   }
   redraw();
   loadData().catch(reportError);
-  // The countdown to the next mega word moves once a minute.
+  // Once a minute the countdown moves, and at midnight on Sunday the new mega word opens.
   setInterval(() => {
-    if (weekBoard.gameId() !== null) weekBoard.setInfo(weekInfo());
+    checkWeek(false);
   }, 60_000);
-  // A tab left open past the end of the week loads the new mega word when the player
-  // comes back.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || published === null) return;
-    if (Date.now() >= weekEnd(published.week).getTime()) window.location.reload();
+    if (document.visibilityState === "visible") checkWeek(true);
   });
 }
 

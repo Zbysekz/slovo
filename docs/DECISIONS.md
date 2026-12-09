@@ -16,8 +16,11 @@ to carry the company identity do not apply.
   (`w<monday>`) changes at midnight from Sunday to Monday, Prague time, and is chosen from
   harder words. (The first version had one word a day; the owner dropped the daily limit.)
 - **Ranks are computed ahead of time.** A GitHub Action writes one rank file per game:
-  1000 word games and the mega word of the week. It runs every night; the run on the night
-  from Sunday to Monday brings the new mega word.
+  1000 word games, the mega word of this week and that of next week. It runs every
+  night. GitHub starts it 4 to 19 hours late, so the browser itself moves to next week's
+  game at midnight on Sunday; it does not wait for the run. (Before, players saw last
+  week's mega word until the run came, and a player who had finished it could not type.)
+  Next week's word is a week early in a public file, masked like all the others.
 - **Rank files are binary.** One 16-bit rank per word index, 57 KB per game. JSON with a
   hash per word was 260 KB per game; 1000 games would not have fitted well on GitHub Pages.
 - **The answer is only masked, not secret.** The rank file holds the answer (rank 1), so

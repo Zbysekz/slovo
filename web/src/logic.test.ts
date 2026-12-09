@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bandOf, barPercent } from "./bands";
 import { readEnv } from "./env";
-import { gameLink, kindOf, nextWord, parseGameLink, weekId, weekMonday, wordId, wordNumber } from "./games";
+import { activeWeek, gameLink, kindOf, nextWord, parseGameLink, weekId, weekMonday, wordId, wordNumber } from "./games";
 import { maskKey, readRanks, writeRanks, xorBytes } from "./mask";
 import { checkNickname, parseGameStats, parseRanking } from "./players";
 import { isValidWord, normalise, toLemma } from "./text";
@@ -85,6 +85,22 @@ describe("game ids", () => {
     expect(nextWord(new Set(["p1", "p3"]), 3)).toBe(2);
     expect(nextWord(new Set(["p1", "p2", "p3"]), 3)).toBeNull();
     expect(nextWord(new Set(), 0)).toBeNull();
+  });
+});
+
+describe("activeWeek", () => {
+  const published = { words: 10, week: "2026-12-07", lastWeek: "2026-11-30", nextWeek: "2026-12-14" };
+
+  it("plays the published week during that week", () => {
+    expect(activeWeek(published, "2026-12-07")).toEqual({ week: "2026-12-07", last: { from: "answer", id: "w2026-11-30" } });
+  });
+
+  it("moves to next week at midnight, before the nightly run", () => {
+    expect(activeWeek(published, "2026-12-14")).toEqual({ week: "2026-12-14", last: { from: "game", id: "w2026-12-07" } });
+  });
+
+  it("stays on the published week when the file has no next week", () => {
+    expect(activeWeek({ ...published, nextWeek: null }, "2026-12-14").week).toBe("2026-12-07");
   });
 });
 

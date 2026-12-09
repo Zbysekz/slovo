@@ -102,16 +102,27 @@ def main() -> None:
 
     week = monday_of(args.today or prague_today())
     last_week = week - dt.timedelta(days=7)
+    # Next week's game goes out now too. GitHub starts the nightly run hours late, and
+    # the game must not wait for it at midnight on Sunday: the browser switches to next
+    # week by its own clock.
+    next_week = week + dt.timedelta(days=7)
     write_game(bundle, out, week_game_id(week), mega_word(mega_order, week))
+    write_game(bundle, out, week_game_id(next_week), mega_word(mega_order, next_week))
     write_json(
         out / "games" / f"{week_game_id(last_week)}.answer.json",
         {"v": 2, "id": week_game_id(last_week), "word": mega_word(mega_order, last_week)},
     )
-    log.info("wrote mega word of the week %s and the answer of %s", week, last_week)
+    log.info("wrote mega words of the weeks %s and %s, and the answer of %s", week, next_week, last_week)
 
     write_json(
         out / "games.json",
-        {"v": 2, "words": count, "week": week.isoformat(), "lastWeek": last_week.isoformat()},
+        {
+            "v": 2,
+            "words": count,
+            "week": week.isoformat(),
+            "lastWeek": last_week.isoformat(),
+            "nextWeek": next_week.isoformat(),
+        },
     )
     shutil.copyfile(args.bundle / "meta.json", out / "bundle-meta.json")
 

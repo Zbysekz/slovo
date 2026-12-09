@@ -15,6 +15,8 @@ export interface Published {
   words: number;
   week: string;
   lastWeek: string;
+  /** The Monday of next week's mega word, published ahead; null in older files. */
+  nextWeek: string | null;
 }
 
 /** One game: the rank of each word index, and the secret word (rank 1). */
@@ -50,12 +52,15 @@ export function parseForms(v: unknown): Map<string, string> {
 
 export function parsePublished(v: unknown): Published {
   if (!isRecord(v) || v.v !== 2) throw new Error("Neplatný přehled her.");
-  const { words, week, lastWeek } = v;
+  const { words, week, lastWeek, nextWeek } = v;
   if (typeof words !== "number" || !Number.isInteger(words) || words < 0) throw new Error("Neplatný počet slov.");
   if (typeof week !== "string" || !DATE.test(week) || typeof lastWeek !== "string" || !DATE.test(lastWeek)) {
     throw new Error("Neplatné datum megaslova.");
   }
-  return { words, week, lastWeek };
+  if (nextWeek !== undefined && (typeof nextWeek !== "string" || !DATE.test(nextWeek))) {
+    throw new Error("Neplatné datum megaslova.");
+  }
+  return { words, week, lastWeek, nextWeek: nextWeek ?? null };
 }
 
 /** Unmasks and checks a rank file. It must hold one rank per word and exactly one rank 1. */

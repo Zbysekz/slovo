@@ -4,9 +4,8 @@ import { expect, type Locator, test, type Page } from "@playwright/test";
 import { dataFiles } from "./fixtures.ts";
 
 /** Serves the fixture data and collects CSP violations and failed requests. */
-async function prepare(page: Page): Promise<string[]> {
+async function prepare(page: Page, files = dataFiles()): Promise<string[]> {
   const problems: string[] = [];
-  const files = dataFiles();
   await page.route("**/data/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/data\//u, "");
     const body = files.get(path);
@@ -139,6 +138,18 @@ test("the mega word plays on its own tab", async ({ page }) => {
   // The word game is still at word 1: the two games keep their own progress.
   await nav(page, "Slovo");
   await expect(board(page, "game").getByRole("heading", { name: "Slovo č. 1" })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("after midnight on Sunday the new mega word opens before the nightly run", async ({ page }) => {
+  const problems = await prepare(page, dataFiles(true));
+  await page.goto("/", { waitUntil: "networkidle" });
+  await nav(page, "Megaslovo");
+  const w = board(page, "week");
+  await expect(w.getByText(/Nové megaslovo v neděli o půlnoci · zbývá/u)).toBeVisible();
+  await expect(page.getByText("Minulé megaslovo bylo: slunce")).toBeVisible();
+  await guess(w, "měsíc");
+  await expect(w.getByRole("heading", { name: "Uhodnuto!" })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
