@@ -2,7 +2,9 @@
 
 import { maskKey, readRanks, xorBytes } from "./mask";
 
-export type Fetcher = (url: string) => Promise<Response>;
+export type Fetcher = (url: string, signal: AbortSignal) => Promise<Response>;
+
+export const TIMEOUT_TEXT = "Načítání dat trvá moc dlouho. Zkontroluj připojení a obnov stránku.";
 
 /** The vocabulary: word index -> word, and word -> word index. */
 export interface Vocab {
@@ -83,12 +85,31 @@ export class DataSource {
   constructor(
     private readonly base: string,
     private readonly fetcher: Fetcher,
+    /** Time for one file, download included. A stalled network must not hang the game. */
+    private readonly timeoutMs = 30_000,
   ) {}
 
-  private async json(path: string, what: string): Promise<unknown> {
-    const res = await this.fetcher(this.base + path);
-    if (!res.ok) throw new Error(`${what} nelze načíst (HTTP ${String(res.status)}).`);
-    return res.json();
+  /** Runs one request with its body under the time limit. */
+  private timed<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error(TIMEOUT_TEXT));
+      }, this.timeoutMs);
+    });
+    return Promise.race([work(controller.signal), late]).finally(() => {
+      clearTimeout(timer);
+    });
+  }
+
+  private json(path: string, what: string): Promise<unknown> {
+    return this.timed(async (signal) => {
+      const res = await this.fetcher(this.base + path, signal);
+      if (!res.ok) throw new Error(`${what} nelze načíst (HTTP ${String(res.status)}).`);
+      return (await res.json()) as unknown;
+    });
   }
 
   async words(): Promise<Vocab> {
@@ -104,18 +125,23 @@ export class DataSource {
   }
 
   async game(id: string, vocab: Vocab): Promise<GameData> {
-    const res = await this.fetcher(`${this.base}games/${id}.bin`);
-    if (!res.ok) throw new Error(`Hru ${id} nelze načíst (HTTP ${String(res.status)}).`);
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    const bytes = await this.timed(async (signal) => {
+      const res = await this.fetcher(`${this.base}games/${id}.bin`, signal);
+      if (!res.ok) throw new Error(`Hru ${id} nelze načíst (HTTP ${String(res.status)}).`);
+      return new Uint8Array(await res.arrayBuffer());
+    });
     return parseGame(id, bytes, await maskKey(id), vocab);
   }
 
   /** The answer of a finished week, or null when it is not published (404). */
   async weekAnswer(id: string): Promise<string | null> {
-    const res = await this.fetcher(`${this.base}games/${id}.answer.json`);
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`Minulé megaslovo nelze načíst (HTTP ${String(res.status)}).`);
-    const v: unknown = await res.json();
+    const v = await this.timed(async (signal) => {
+      const res = await this.fetcher(`${this.base}games/${id}.answer.json`, signal);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`Minulé megaslovo nelze načíst (HTTP ${String(res.status)}).`);
+      return (await res.json()) as unknown;
+    });
+    if (v === null) return null;
     if (!isRecord(v) || v.id !== id || typeof v.word !== "string") throw new Error("Neplatný soubor s odpovědí.");
     return v.word;
   }

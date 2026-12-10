@@ -33,7 +33,7 @@ import { pragueMonday, timeLeftText, weekEnd } from "./week";
 
 const BASE = import.meta.env.BASE_URL;
 const cache = new LocalCache(window.localStorage);
-const source = new DataSource(`${BASE}data/`, (url) => fetch(url));
+const source = new DataSource(`${BASE}data/`, (url, signal) => fetch(url, { signal }));
 const shareUrl = window.location.origin + BASE;
 
 let vocab: Vocab | null = null;
@@ -271,7 +271,12 @@ function main(): void {
     reportError(err);
   }
   redraw();
-  loadData().catch(reportError);
+  // Any error on the way to the first word shows on the board. The status line alone
+  // goes away after 10 s and leaves "Načítám slova…" for ever.
+  loadData().catch((err: unknown) => {
+    reportError(err);
+    wordBoard.showEmpty("Hru nejde načíst", `${errorText(err)} Obnov stránku.`);
+  });
   // Once a minute the countdown moves, and at midnight on Sunday the new mega word opens.
   setInterval(() => {
     checkWeek(false);

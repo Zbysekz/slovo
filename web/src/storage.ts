@@ -27,7 +27,9 @@ export class LocalCache {
   load(game: string): GameProgress {
     const raw = this.store.getItem(PREFIX + game);
     if (raw === null) return emptyGame(game);
-    const data = JSON.parse(raw) as { guesses?: unknown; solvedAt?: unknown; gaveUpAt?: unknown };
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) throw new Error("Neplatný formát uložené hry.");
+    const data = parsed as { guesses?: unknown; solvedAt?: unknown; gaveUpAt?: unknown };
     return {
       game,
       guesses: parseGuesses(data.guesses),
@@ -41,12 +43,21 @@ export class LocalCache {
     this.store.setItem(PREFIX + p.game, value);
   }
 
-  /** Every game in the cache, sorted by id. */
+  /**
+   * Every game in the cache, sorted by id. An entry that cannot be read is left out, so
+   * one damaged game does not stop the start or the sync. The entry stays as it is; the
+   * next sync writes the server copy over it.
+   */
   all(): GameProgress[] {
-    return this.keysWith(PREFIX)
-      .filter(isGameId)
-      .sort()
-      .map((id) => this.load(id));
+    const games: GameProgress[] = [];
+    for (const id of this.keysWith(PREFIX).filter(isGameId).sort()) {
+      try {
+        games.push(this.load(id));
+      } catch (err: unknown) {
+        console.error(`Uloženou hru ${id} nejde přečíst, přeskakuji ji.`, err);
+      }
+    }
+    return games;
   }
 
   clear(): void {

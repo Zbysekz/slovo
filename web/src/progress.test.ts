@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { type GameData, parseForms, parseGame, parsePublished, parseWords, rankOf } from "./data";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DataSource, type GameData, parseForms, parseGame, parsePublished, parseWords, rankOf, TIMEOUT_TEXT } from "./data";
 import { judge, rerank } from "./game";
 import { writeRanks } from "./mask";
 import {
@@ -127,6 +127,50 @@ describe("LocalCache", () => {
     cache.clear();
     expect(cache.all()).toEqual([]);
     expect(store.getItem("other")).toBe("keep");
+  });
+
+  it("leaves out a damaged entry and keeps it as it is", () => {
+    const store = new MemoryStore();
+    const cache = new LocalCache(store);
+    cache.save(game("p1", [["pes", 1, "a"]], "a"));
+    store.setItem("slovo:game:p2", "{bad");
+    store.setItem("slovo:game:p3", JSON.stringify({ guesses: [{ w: 1 }] }));
+    store.setItem("slovo:game:p4", "null");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(cache.all().map((p) => p.game)).toEqual(["p1"]);
+    expect(store.getItem("slovo:game:p2")).toBe("{bad");
+    expect(() => cache.load("p4")).toThrow();
+  });
+});
+
+describe("DataSource", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives up on a file that does not come, and aborts the request", async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    const source = new DataSource(
+      "/data/",
+      (_url, signal) =>
+        new Promise<Response>(() => {
+          signal.addEventListener("abort", () => {
+            aborted = true;
+          });
+        }),
+      1000,
+    );
+    const result = source.published().catch((err: unknown) => err);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await result).toEqual(new Error(TIMEOUT_TEXT));
+    expect(aborted).toBe(true);
+  });
+
+  it("reads a file that comes in time", async () => {
+    const body = { v: 2, words: 3, week: "2026-12-07", lastWeek: "2026-11-30", nextWeek: "2026-12-14" };
+    const source = new DataSource("/data/", () => Promise.resolve(new Response(JSON.stringify(body))), 1000);
+    expect((await source.published()).words).toBe(3);
   });
 });
 

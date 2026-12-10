@@ -153,6 +153,25 @@ test("after midnight on Sunday the new mega word opens before the nightly run", 
   expect(problems).toEqual([]);
 });
 
+test("a damaged saved game does not stop the start", async ({ page }) => {
+  const problems = await prepare(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem("slovo:game:p1", "{bad");
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(board(page, "game").getByRole("heading", { name: "Slovo č. 1" })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a game file that fails shows on the board, not an endless loading line", async ({ page }) => {
+  await prepare(page);
+  await page.route("**/data/games/p1.bin", (route) => route.fulfill({ status: 500, body: "" }));
+  await page.goto("/", { waitUntil: "networkidle" });
+  const b = board(page, "game");
+  await expect(b.getByRole("heading", { name: "Hru nejde načíst" })).toBeVisible();
+  await expect(b.getByText(/HTTP 500\)\. Obnov stránku\./u)).toBeVisible();
+});
+
 test("the title links back to the word game", async ({ page }) => {
   await prepare(page);
   await page.goto("/", { waitUntil: "networkidle" });

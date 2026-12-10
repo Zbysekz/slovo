@@ -49,6 +49,11 @@ to carry the company identity do not apply.
   the order of all games, so the lists are fixed before launch.
 - **Schedule keep-alive:** GitHub turns off schedules in a public repo after 60 days
   without a commit. The deploy job turns the workflow on again every day.
+- **The start never hangs.** Each data file has 30 s, download included; then the board
+  says the network is too slow. Any error on the way to the first word shows on the
+  board, not only in the status line, which goes away after 10 s. A saved game in the
+  browser that cannot be read is left out (and kept as it is), so it cannot stop the start
+  or the sync; the next sync writes the server copy over it.
 - **Web app without a framework** (see `WS-LANG-02` below). Bundled Nunito font, no analytics.
 - **Dark theme by default**, with a switch in the header; the choice is kept in the browser
   (`slovo:theme`). A 10-line plain script, `web/public/theme-init.js`, applies a saved
