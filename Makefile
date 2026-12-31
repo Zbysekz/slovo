@@ -37,7 +37,7 @@ e2e: ## browser tests against the production build (fixture data)
 
 generate: ## data files (word games, mega word) from $(BUNDLE), into web/public/data
 	cd generator && WORD_SEED=$(DEV_SEED) uv run slovo-games --bundle ../$(BUNDLE) \
-		--words data/words.txt --hard data/hard.txt --first data/first.txt --count $(COUNT) \
+		--words data/words.txt --hard data/hard.txt --first data/first.txt --replace data/replace.txt --count $(COUNT) \
 		--out ../web/public/data
 
 run: generate ## run the app locally with real data on http://localhost:5173
@@ -53,7 +53,8 @@ select: ## one-off: common and hard secret words into out/select, to review into
 	$(GEN) slovo-select --bundle ../$(BUNDLE) --nouns ../out/vocab/nouns_auto.txt --out ../out/select
 
 bundle-tar: ## pack $(BUNDLE) for the GitHub release asset
-	tar -C $(BUNDLE) -czf out/bundle.tar.gz words.txt vectors.f16.npy forms.json meta.json
+	tar -C $(BUNDLE) -czf out/bundle.tar.gz words.txt vectors.f16.npy forms.json meta.json \
+		$(notdir $(wildcard $(BUNDLE)/rerank.json))
 
 compare: ## one-off: blind check of the fastText and BGE bundles
 	$(GEN) slovo-compare --bundle ../out/bundle-fasttext --bundle ../out/bundle-bge \

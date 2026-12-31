@@ -56,6 +56,34 @@ def read_ordered(path: Path, bundle: Bundle) -> list[str]:
     return list(dict.fromkeys(w for w in words if w in known))
 
 
+def read_replacements(path: Path, bundle: Bundle) -> dict[str, str]:
+    """Pairs "old new": the game of the old word gets the new word instead.
+
+    The swap is made after the shuffle, so no other game changes. Removing the old word
+    from its list would change the order of all games.
+    """
+    known = set(bundle.words)
+    pairs: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        old, new = line.split()
+        if new not in known:
+            msg = f"{path}: {new} is not in the bundle"
+            raise ValueError(msg)
+        pairs[old] = new
+    return pairs
+
+
+def apply_replacements(order: list[str], pairs: dict[str, str]) -> list[str]:
+    taken = set(order)
+    clash = [new for old, new in pairs.items() if old in taken and new in taken]
+    if clash:
+        msg = f"replacement words are secret words already: {', '.join(clash)}"
+        raise ValueError(msg)
+    return [pairs.get(w, w) for w in order]
+
+
 def read_seed() -> bytes:
     seed = os.environ.get("WORD_SEED", "")
     if len(seed.encode()) < MIN_SEED_BYTES:
@@ -75,6 +103,7 @@ def main() -> None:
     parser.add_argument("--words", type=Path, required=True, help="list of secret words for the word games")
     parser.add_argument("--hard", type=Path, required=True, help="list of secret words for the mega words")
     parser.add_argument("--first", type=Path, help="easy words for the first word games, in order")
+    parser.add_argument("--replace", type=Path, help='pairs "old new" of secret words to swap after the shuffle')
     parser.add_argument("--count", type=int, default=1000, help="number of word games to publish")
     parser.add_argument("--today", type=dt.date.fromisoformat, help="date in Prague (default: now)")
     parser.add_argument("--out", type=Path, required=True, help="data directory of the site")
@@ -91,6 +120,10 @@ def main() -> None:
     common = [w for w in read_list(args.words, bundle) if w not in hard_set and w not in first_set]
     words = first + shuffled(common, seed, "words")
     mega_order = shuffled(hard, seed, "mega")
+    if args.replace:
+        pairs = read_replacements(args.replace, bundle)
+        words = apply_replacements(words, pairs)
+        mega_order = apply_replacements(mega_order, pairs)
     count = min(args.count, len(words))
     out: Path = args.out
 

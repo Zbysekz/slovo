@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ from slovo_gen.games import (
     ranks_by_index,
     shuffled,
 )
+from slovo_gen.publish import apply_replacements
 
 VECTORS_FILE = Path(__file__).resolve().parents[2] / "docs" / "test-vectors.json"
 
@@ -160,3 +162,44 @@ def test_first_words_come_first_in_order(tmp_path: Path) -> None:
     # A repeat and a hard word in first.txt are left out; the rest of the list follows.
     assert [secret(1), secret(2)] == ["auto", "kočka"]
     assert {secret(3), secret(4)} == {"pes", "pivo"}
+
+
+def test_reranked_words_come_first_then_the_vectors() -> None:
+    bundle = replace(small_bundle(), rerank={"pes": ["auto", "neznámé", "pes", "auto", "slad"]})
+    # Unknown words, the secret and repeats in the list are skipped.
+    assert rank_all(bundle, "pes") == ["pes", "auto", "slad", "kočka", "pivo"]
+    # A secret without a list keeps the vector order.
+    assert rank_all(bundle, "pivo") == rank_all(small_bundle(), "pivo")
+
+
+def test_bundle_round_trip_keeps_the_rerank(tmp_path: Path) -> None:
+    save_bundle(replace(small_bundle(), rerank={"pes": ["slad"]}), tmp_path)
+    assert load_bundle(tmp_path).rerank == {"pes": ["slad"]}
+
+
+def test_replacement_takes_the_place_of_the_old_word(tmp_path: Path) -> None:
+    bundle_dir = tmp_path / "bundle"
+    save_bundle(small_bundle(), bundle_dir)
+    (tmp_path / "words.txt").write_text("pes\npivo\nauto\n", encoding="utf-8")
+    (tmp_path / "hard.txt").write_text("slad\n", encoding="utf-8")
+    (tmp_path / "first.txt").write_text("auto\npes\npivo\n", encoding="utf-8")
+    (tmp_path / "replace.txt").write_text("# swap\npes kočka\n", encoding="utf-8")
+    out = tmp_path / "data"
+    args = ["--bundle", bundle_dir, "--words", tmp_path / "words.txt", "--hard", tmp_path / "hard.txt"]
+    args += ["--first", tmp_path / "first.txt", "--replace", tmp_path / "replace.txt"]
+    args += ["--count", "3", "--today", "2026-12-06", "--out", out]
+    subprocess.run(  # noqa: S603 - runs this package with fixed arguments
+        [sys.executable, "-m", "slovo_gen.publish", *map(str, args)],
+        check=True,
+        env={"WORD_SEED": "test-seed-0123456789", "PATH": ""},
+    )
+    words = json.loads((out / "words.json").read_text(encoding="utf-8"))["words"]
+    secrets = [
+        words[int(np.argmin(decode_ranks((out / "games" / f"p{n}.bin").read_bytes(), f"p{n}")))] for n in (1, 2, 3)
+    ]
+    assert secrets == ["auto", "kočka", "pivo"]
+
+
+def test_apply_replacements_refuses_a_word_that_is_already_secret() -> None:
+    with pytest.raises(ValueError, match="already"):
+        apply_replacements(["pes", "kočka"], {"pes": "kočka"})

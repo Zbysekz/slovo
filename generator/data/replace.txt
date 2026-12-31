@@ -1,0 +1,5 @@
+# Secret words swapped for others after the shuffle: "old new" on each line.
+# The old word stays in its list, so the order of the other games does not change.
+# The new word must not be in any list of secret words.
+# "ron": the word vectors know it only as a foreign word; its nearest words were noise.
+ron rozum

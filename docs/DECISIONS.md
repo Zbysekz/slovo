@@ -39,6 +39,20 @@ to carry the company identity do not apply.
   written form, and the base form alone carries a lot of grammar: "kniha" was close to
   other feminine nouns and far from "slovník" (rank 1050) or "číst" (943). With the mean
   they are 143 and 35. (`bundle-v1` used the base form only.)
+- **The nearest 300 words are ordered by a language model** (`bundle-v3`, `rerank.json`).
+  The vectors put words close when they stand in the same place in a sentence, not when
+  they belong together: "hrudník" had "hýždě" at rank 2 and "hruď" at 7, "pivo" had
+  "limonáda" at 8 and "chmel" at 15. Claude Sonnet scored the 300 nearest words of each
+  secret word from 0 to 100 (prompt: `generator/data/rerank-prompt.md`); they take ranks
+  2 to 301 by score, and the vectors order the rest. Now "hruď" is 3 and "chmel" 4. Only
+  the published words (p1–p1000) and the mega words of two weeks are scored so far; a
+  secret word without a list keeps the vector order. It was a one-off run, so the lists are
+  fixed and the nightly run does not call any model. The change applies to all games, from
+  p1: a game opened again takes the new ranks from its file.
+- **A bad secret word is swapped, not removed** (`generator/data/replace.txt`). Removing a
+  word from `words.txt` changes the shuffle and with it the word of about half the games.
+  The swap is made after the shuffle, so only the one game changes. "ron" became "rozum":
+  the vectors knew "ron" only as a foreign word, and its nearest words were noise.
 - **Secret words** (`generator/data/words.txt`, `generator/data/hard.txt`) are plain nouns:
   no function words, proper names, vulgar, rare or dated words. Common words are the most
   frequent nouns. Hard words have scattered nearest neighbours, so the ranks help less; the

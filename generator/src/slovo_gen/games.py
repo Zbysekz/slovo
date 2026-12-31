@@ -53,12 +53,24 @@ def mega_word(order: list[str], monday: dt.date) -> str:
 
 
 def similarity_order(bundle: Bundle, secret: str) -> NDArray[np.intp]:
-    """Word indices from the most similar to the least similar. The secret word is first."""
-    idx = bundle.index()[secret]
+    """Word indices from the most similar to the least similar. The secret word is first.
+
+    If the bundle has a reranked list for the secret, its words come next, in its order.
+    The vectors order the rest.
+    """
+    index = bundle.index()
+    idx = index[secret]
     vectors = bundle.vectors.astype(np.float32)
     sims = vectors @ vectors[idx]
     sims[idx] = np.inf  # the secret is always rank 1, even if another word has the same vector
-    return np.argsort(-sims, kind="stable")
+    by_vector = np.argsort(-sims, kind="stable")
+    listed = bundle.rerank.get(secret)
+    if not listed:
+        return by_vector
+    head = list(dict.fromkeys([idx] + [index[w] for w in listed if w in index]))
+    placed = np.zeros(len(bundle.words), dtype=bool)
+    placed[head] = True
+    return np.concatenate([np.array(head, dtype=np.intp), by_vector[~placed[by_vector]]])
 
 
 def rank_all(bundle: Bundle, secret: str) -> list[str]:

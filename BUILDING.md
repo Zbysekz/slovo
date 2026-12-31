@@ -29,6 +29,28 @@ OPENAI_API_KEY=... make bundle MODEL=openai
 make compare                        # out/compare.md (blind), out/compare.key.txt
 ```
 
+### Order of the nearest words (one-off)
+
+`rerank.json` in the bundle holds, for each secret word, its nearest words in the order a
+language model gave (see `docs/DECISIONS.md`). To score more secret words:
+
+```bash
+cd generator
+uv run slovo-rerank candidates --bundle ../out/bundle-v3 --secrets ../out/rerank/todo.txt \
+  --out ../out/rerank/batch-N      # cand-001.txt ... with 20 words each
+```
+
+Give each `cand-NNN.txt` with `generator/data/rerank-prompt.md` to Claude Sonnet, one
+batch per agent, and save the answer as `scores-NNN-a.txt` (and `-b.txt` if it is split).
+Keep `out/rerank/` out of git: it shows the secret words. Then merge every scored directory
+into the bundle and publish it as a new tag:
+
+```bash
+uv run slovo-rerank merge --bundle ../out/bundle-v3 --scores ../out/rerank/<dir> ...
+```
+
+A batch of 20 words takes about 120 000 tokens.
+
 ### Publish the bundle
 
 ```bash
