@@ -36,7 +36,7 @@ language model gave (see `docs/DECISIONS.md`). To score more secret words:
 
 ```bash
 cd generator
-uv run slovo-rerank candidates --bundle ../out/bundle-v3 --secrets ../out/rerank/todo.txt \
+uv run slovo-rerank candidates --bundle ../out/bundle-v4 --secrets ../out/rerank/todo.txt \
   --out ../out/rerank/batch-N      # cand-001.txt ... with 20 words each
 ```
 
@@ -46,7 +46,7 @@ Keep `out/rerank/` out of git: it shows the secret words. Then merge every score
 into the bundle and publish it as a new tag:
 
 ```bash
-uv run slovo-rerank merge --bundle ../out/bundle-v3 --scores ../out/rerank/<dir> ...
+uv run slovo-rerank merge --bundle ../out/bundle-v4 --scores ../out/rerank/<dir> ...
 ```
 
 A batch of 20 words takes about 120 000 tokens.

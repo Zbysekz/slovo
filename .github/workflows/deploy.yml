@@ -19,7 +19,7 @@ concurrency:
 
 env:
   # GitHub release that holds the word bundle (see BUILDING.md).
-  BUNDLE_TAG: bundle-v3
+  BUNDLE_TAG: bundle-v4
 
 jobs:
   check:
